@@ -209,6 +209,10 @@
     },
     {
       "id": "soul",
+      "maxMana": 100,
+      "manaRegen": 0.5,
+      "manaCosts": {"possess": 50},
+      "abilityCooldowns": {"possess": 25},
       "name": "Пожиратель душ",
       "hp": 25,
       "damage": 3,
@@ -229,6 +233,9 @@
     },
     {
       "id": "banshee",
+      "maxMana": 80,
+      "manaRegen": 0.8,
+      "manaCosts": {"scream": 35},
       "name": "Банша",
       "hp": 25,
       "damage": 3,
@@ -318,6 +325,9 @@
     },
     {
       "id": "wolf",
+      "maxMana": 40,
+      "manaRegen": 0.3,
+      "manaCosts": {"wolf": 20},
       "name": "Волк",
       "hp": 14,
       "damage": 3,
@@ -335,6 +345,9 @@
     },
     {
       "id": "spider",
+      "maxMana": 60,
+      "manaRegen": 0.5,
+      "manaCosts": {"spider": 15},
       "name": "Гигантский паук",
       "hp": 21,
       "damage": 4,
@@ -352,6 +365,9 @@
     },
     {
       "id": "bear",
+      "maxMana": 150,
+      "manaRegen": 1,
+      "manaCosts": {"bear": 35},
       "name": "Гигантский медведь",
       "hp": 130,
       "damage": 8,
@@ -369,6 +385,9 @@
     },
     {
       "id": "wood",
+      "maxMana": 80,
+      "manaRegen": 1.2,
+      "manaCosts": {"wood": 25},
       "name": "Лесной дух",
       "hp": 30,
       "damage": 4,
@@ -386,6 +405,9 @@
     },
     {
       "id": "undead",
+      "maxMana": 100,
+      "manaRegen": 1,
+      "manaCosts": {"undead": 40},
       "name": "Проклятый",
       "hp": 30,
       "damage": 5,
@@ -403,6 +425,9 @@
     },
     {
       "id": "ogre",
+      "maxMana": 60,
+      "manaRegen": 0.5,
+      "manaCosts": {"ogre": 20},
       "name": "Огр",
       "hp": 65,
       "damage": 7,
@@ -420,6 +445,9 @@
     },
     {
       "id": "harpy",
+      "maxMana": 60,
+      "manaRegen": 0.5,
+      "manaCosts": {"harpy": 20},
       "name": "Гарпия",
       "hp": 35,
       "damage": 5,
@@ -437,6 +465,9 @@
     },
     {
       "id": "dragon",
+      "maxMana": 250,
+      "manaRegen": 3,
+      "manaCosts": {"dragon": 50},
       "name": "Дракон",
       "hp": 380,
       "damage": 12,
@@ -521,6 +552,9 @@
     },
     {
       "id": "high_vampire",
+      "maxMana": 80,
+      "manaRegen": 0.7,
+      "manaCosts": {"mist": 30},
       "name": "Высший вампир",
       "hp": 45,
       "damage": 8,
@@ -549,6 +583,9 @@
     },
     {
       "id": "necromancer",
+      "maxMana": 100,
+      "manaRegen": 1,
+      "manaCosts": {"summon_undead": 35},
       "name": "Некромант",
       "hp": 17,
       "damage": 5,
@@ -579,6 +616,9 @@
     },
     {
       "id": "lich",
+      "maxMana": 180,
+      "manaRegen": 2,
+      "manaCosts": {"lord_of_dead": 50},
       "name": "Лич",
       "hp": 30,
       "damage": 7,
@@ -778,6 +818,10 @@
     },
     {
       "id": "paladin",
+      "maxMana": 100,
+      "manaRegen": 0.5,
+      "manaCosts": {"divine_revive": 60},
+      "abilityCooldowns": {"divine_revive": 15},
       "name": "Паладин",
       "hp": 35,
       "damage": 8,
@@ -821,6 +865,10 @@
     },
     {
       "id": "cleric",
+      "maxMana": 30,
+      "manaRegen": 0.5,
+      "manaCosts": {"blessing": 10},
+      "abilityCooldowns": {"blessing": 10},
       "name": "Священнослужитель",
       "hp": 6,
       "damage": 3,
@@ -843,6 +891,10 @@
     },
     {
       "id": "healer",
+      "maxMana": 60,
+      "manaRegen": 0.8,
+      "manaCosts": {"great_blessing": 15},
+      "abilityCooldowns": {"great_blessing": 10},
       "name": "Целитель",
       "hp": 10,
       "damage": 4,
@@ -863,6 +915,10 @@
     },
     {
       "id": "battle_mage",
+      "maxMana": 80,
+      "manaRegen": 1,
+      "manaCosts": {"lightning": 20},
+      "abilityCooldowns": {"lightning": 10},
       "name": "Боевой маг",
       "hp": 8,
       "damage": 5,
@@ -884,6 +940,10 @@
     },
     {
       "id": "archmage",
+      "maxMana": 150,
+      "manaRegen": 2,
+      "manaCosts": {"chain_lightning": 40, "water_ball": 50},
+      "abilityCooldowns": {"chain_lightning": 10, "water_ball": 15},
       "name": "Архимаг",
       "hp": 15,
       "damage": 7,
@@ -985,6 +1045,10 @@
     },
     {
       "id": "elf_leader",
+      "maxMana": 100,
+      "manaRegen": 0.8,
+      "manaCosts": {"arrow_hail": 35, "leader_shot": 15},
+      "abilityCooldowns": {"arrow_hail": 15, "leader_shot": 10},
       "name": "Предводитель эльфов",
       "hp": 20,
       "damage": 10,
@@ -1047,6 +1111,10 @@
     },
     {
       "id": "blade_dancer",
+      "maxMana": 60,
+      "manaRegen": 0.5,
+      "manaCosts": {"shadow_step": 15},
+      "abilityCooldowns": {"shadow_step": 8},
       "name": "Танцор клинков",
       "hp": 14,
       "damage": 5,
@@ -1069,6 +1137,10 @@
     },
     {
       "id": "shadow_blade",
+      "maxMana": 80,
+      "manaRegen": 0.7,
+      "manaCosts": {"shadow_cloak": 25},
+      "abilityCooldowns": {"shadow_cloak": 12},
       "name": "Теневой клинок",
       "hp": 16,
       "damage": 7,
@@ -1091,6 +1163,10 @@
     },
     {
       "id": "elf_druid",
+      "maxMana": 80,
+      "manaRegen": 1,
+      "manaCosts": {"elf_roots": 20},
+      "abilityCooldowns": {"elf_roots": 10},
       "name": "Друид",
       "hp": 8,
       "damage": 3,
@@ -1113,6 +1189,10 @@
     },
     {
       "id": "high_druid",
+      "maxMana": 120,
+      "manaRegen": 1.5,
+      "manaCosts": {"summon_ent": 45, "elf_roots": 20},
+      "abilityCooldowns": {"summon_ent": 20, "elf_roots": 10},
       "name": "Верховный друид",
       "hp": 12,
       "damage": 5,
@@ -1135,6 +1215,10 @@
     },
     {
       "id": "nature_lord",
+      "maxMana": 200,
+      "manaRegen": 2.5,
+      "manaCosts": {"summon_ent": 60, "forest_heal": 35, "elf_roots": 30},
+      "abilityCooldowns": {"summon_ent": 20, "forest_heal": 15, "elf_roots": 10},
       "name": "Повелитель природы",
       "hp": 18,
       "damage": 7,
@@ -1157,6 +1241,10 @@
     },
     {
       "id": "wind_caster",
+      "maxMana": 100,
+      "manaRegen": 1.2,
+      "manaCosts": {"wind_cover": 30, "wind_gust": 20},
+      "abilityCooldowns": {"wind_cover": 15, "wind_gust": 10},
       "name": "Заклинатель ветра",
       "hp": 10,
       "damage": 5,
@@ -1284,6 +1372,6 @@
     }
   },
   "battleSpeed": 0.75,
-  "initialAbilityDelay": 3.0,
+  "initialAbilityDelay": 2,
   "possessRange": 10
 }

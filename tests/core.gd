@@ -172,20 +172,20 @@ func _initialize():
 		var enemy_caster=g.spawn(enemy_id,1,Vector2.ZERO)
 		var warmup_target=g.spawn("farmer",0,Vector2(0,0.5))
 		warmup_target.hp=500
-		g.elapsed=2.999
+		g.elapsed=1.999
 		g.enemy_skills(enemy_caster,warmup_target,0.5)
 		check(enemy_caster.ability==0 and enemy_caster.fx_time==0 and warmup_target.hp==500,"warmup blocks "+enemy_id)
-		g.elapsed=3.0
+		g.elapsed=2.0
 		g.enemy_skills(enemy_caster,warmup_target,0.5)
 		check(enemy_caster.ability>0,"warmup expires "+enemy_id)
 	for caster_id in ["orc","banshee","soul"]:
 		g=Game.new()
 		var own_caster=g.spawn(caster_id,0,Vector2.ZERO)
 		var own_target=g.spawn("boar",1,Vector2(0,0.5))
-		g.elapsed=2.999
+		g.elapsed=1.999
 		g.skills(own_caster,own_target,0.5)
 		check(own_caster.ability==0,"own warmup "+caster_id)
-		g.elapsed=3.0
+		g.elapsed=2.0
 		g.skills(own_caster,own_target,0.5)
 		check(own_caster.ability>0,"own warmup expires "+caster_id)
 	g=Game.new()

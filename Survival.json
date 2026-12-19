@@ -169,6 +169,9 @@
       "regen": 1.5
     },
     "griffin": {
+      "maxMana": 60,
+      "manaRegen": 0.6,
+      "manaCosts": {"griffin": 20},
       "name": "Грифон",
       "model": "harpy",
       "hp": 48,
@@ -185,6 +188,9 @@
       }
     },
     "elder_tree": {
+      "maxMana": 250,
+      "manaRegen": 3,
+      "manaCosts": {"elder_tree": 60},
       "name": "Древний энт",
       "model": "ancient_ent",
       "hp": 490,
@@ -204,6 +210,9 @@
       }
     },
     "toad": {
+      "maxMana": 60,
+      "manaRegen": 0.5,
+      "manaCosts": {"toad": 15},
       "name": "Гигантская жаба",
       "model": "slime",
       "hp": 56,
@@ -230,6 +239,9 @@
       "drain": 0.35
     },
     "flytrap": {
+      "maxMana": 60,
+      "manaRegen": 0.6,
+      "manaCosts": {"flytrap": 15},
       "name": "Растение-людоед",
       "model": "wood",
       "hp": 80,
@@ -259,6 +271,9 @@
       ]
     },
     "hydra": {
+      "maxMana": 300,
+      "manaRegen": 3.5,
+      "manaCosts": {"hydra": 25},
       "name": "Болотная гидра",
       "model": "slime",
       "hp": 850,
@@ -280,6 +295,9 @@
       }
     },
     "fungus": {
+      "maxMana": 80,
+      "manaRegen": 0.8,
+      "manaCosts": {"fungus": 20},
       "name": "Грибник",
       "model": "wood",
       "hp": 77,
@@ -311,6 +329,9 @@
       "drain": 0.6
     },
     "basilisk": {
+      "maxMana": 100,
+      "manaRegen": 1,
+      "manaCosts": {"basilisk": 30},
       "name": "Василиск",
       "model": "wolf",
       "hp": 100,
@@ -341,6 +362,9 @@
       ]
     },
     "leviathan": {
+      "maxMana": 400,
+      "manaRegen": 4,
+      "manaCosts": {"leviathan": 45},
       "name": "Болотный левиафан",
       "model": "slime",
       "hp": 1400,

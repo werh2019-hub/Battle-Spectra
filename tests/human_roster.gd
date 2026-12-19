@@ -134,7 +134,7 @@ func run():
  var total=0.0
  for i in 4:total+=health[i]-targets[i].hp
  check(total==24,"water ball twelve plus three splashes of four")
- g.elapsed=2.9
+ g.elapsed=1.9
  arch.human_cool.lightning=0
  arch.human_cool.water=0
  before=targets[0].hp

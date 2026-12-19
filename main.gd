@@ -38,6 +38,10 @@ var selected = -1
 var item = ""
 var buttons = []
 var hp_bars = []
+var inspected_actor
+var fight_inspector
+var fight_inspector_text
+var fight_inspector_description=""
 var combat_popups=[]
 var combat_summary
 var combat_log
@@ -66,6 +70,7 @@ func _ready():
 	add_child(layer)
 	layer.add_child(hud)
 	hud.size = Vector2(1280,720)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://")) and OS.has_feature("editor"):
 		save_path = "res://.local-profile.cfg"
 	settings.load(save_path)
@@ -93,6 +98,9 @@ func reset(screen):
 		child.queue_free()
 	buttons.clear()
 	hp_bars.clear()
+	inspected_actor=null
+	fight_inspector=null
+	fight_inspector_text=null
 	combat_popups.clear()
 	combat_summary=null
 	combat_log=null
@@ -585,6 +593,26 @@ func scroll_text(text,x,y,w,h):
 	r.add_theme_color_override("default_color",Color(TEXT))
 	return place(r,x,y,w,h)
 
+func mana_stats(d):
+	if not d.has("maxMana"):return ""
+	return "Мана: %s · Восстановление: %s/с" % [combat_number(d.maxMana),combat_number(d.manaRegen)]
+
+func ability_annotation(d,skill,description):
+	var costs=d.get("manaCosts",{})
+	var active=costs.has(skill) or skill in ["boar","rage"]
+	var annotation="пассивная"
+	if active:
+		annotation="активная · %s маны · перезарядка %s с" % [
+			combat_number(costs.get(skill,0)),combat_number(game.ability_duration(d,skill))]
+	elif skill=="purify":
+		annotation="часть Великого благословения"
+	var split=description.split("\n",true,1)
+	return split[0]+" · "+annotation+("\n"+split[1] if split.size()>1 else "")
+
+func unit_ability_card(d):
+	var stats=mana_stats(d)
+	return (stats+"\n\n" if not stats.is_empty() else "")+ability_text(d.id)
+
 func ability_text(id):
 	if game.db[id].has("model"):
 		return Game.Survival.Monsters.description(game.db[id])
@@ -594,16 +622,21 @@ func ability_text(id):
 		var details="%s · пассивная\nЛечит на %d%% фактического урона обычных атак по врагам." % [name_text,roundi(unit.lifesteal*100)]
 		if unit.has("mistDuration"):
 			details+="\n\nКровавая жажда · пассивная\nПри HP ниже %d%% скорость атаки возрастает на %d%%." % [roundi(unit.thirstThreshold*100),roundi(unit.thirstBonus*100)]
-			details+="\n\nОбращение в туман · активная\nПри HP ниже %d%% и цели в пределах %s м становится неуязвимым на %s с. В тумане не атакует и не применяет способности. Перезарядка %s с." % [roundi(unit.mistThreshold*100),unit.mistRange,unit.mistDuration,unit.mistCooldown]
-		return details+"\n\n"+FactionRules.trait_text(2)
+			details+="\n\n"+ability_annotation(unit,"mist","Обращение в туман\nПри HP ниже %d%% и цели в пределах %s м становится неуязвимым на %s с. В тумане не атакует и не применяет способности." % [roundi(unit.mistThreshold*100),unit.mistRange,unit.mistDuration])
+		return details+"\n\nМёртвое тело · пассивная\n"+FactionRules.DESCRIPTIONS[2]
 	if int(game.db[id].faction)==3:
 		var d=game.db[id]
 		var descriptions=PackedStringArray()
-		for skill in d.skills:descriptions.append(Game.ElfRules.TEXT.get(skill,SKILLS.get(skill,skill)))
-		if "long_spear" in d.skills:descriptions[descriptions.find("long_spear")]="Пробивной удар\nДвойной урон кавалерии, крупным существам и боссам."
-		if "shield" in d.skills:descriptions[descriptions.find("shield")]="Щит\nСнижает физический урон дальнобойных атак на 50%."
-		if "elf_roots" in d.skills:descriptions[d.skills.find("elf_roots")]="Опутывающие корни\nРаз в 10 с обездвиживает %s на %s с, нанося %s урон/с." % ["до трёх противников" if id=="nature_lord" else "противника",3 if id=="elf_druid" else 5,2 if id=="nature_lord" else 1]
-		if "summon_ent" in d.skills:descriptions[d.skills.find("summon_ent")]="Призыв %s\nРаз в 20 с призывает энта: %s HP, урон %s, защита %s. Сражается до гибели или конца боя." % (["древнего энта",25,6,3] if id=="nature_lord" else ["энта",10,3,1])
+		for skill in d.skills:
+			var description=Game.ElfRules.TEXT.get(skill,SKILLS.get(skill,skill))
+			match skill:
+				"long_spear":description="Пробивной удар\nДвойной урон кавалерии, крупным существам и боссам."
+				"shield":description="Щит\nСнижает физический урон дальнобойных атак на 50%."
+				"elf_roots":
+					var mass=id=="nature_lord"
+					description="%s\nОбездвиживает %s на %s с, нанося %s урон/с." % ["Массовые корни" if mass else "Опутывающие корни","до трёх противников" if mass else "противника",3 if id=="elf_druid" else 5,2 if mass else 1]
+				"summon_ent":description="Призыв %s\nПризывает энта: %s HP, урон %s, защита %s. Сражается до гибели или конца боя." % (["древнего энта",25,6,3] if id=="nature_lord" else ["энта",10,3,1])
+			descriptions.append(ability_annotation(d,skill,description))
 		return "\n\n".join(descriptions) if descriptions.size() else "Способностей нет."
 	var full = {
 		"slime":"Деление\nПри гибели распадается на двух маленьких слизней.",
@@ -616,7 +649,7 @@ func ability_text(id):
 		"harpy":"Пикирование\nЛетает: бойцы ближнего боя не могут достать её. Пикирует на дальние ряды и наносит дополнительный урон.",
 		"dragon":"Огненное дыхание\nНаносит урон в конусе перед собой и взлетает на 5 с. В воздухе доступен только для дальних атак.",
 
-		"boar":"Таран\nПодготовка 0,3 с, затем разбег 8 м/с и удар при контакте. Оглушение на 1 с: цель не двигается и атакует втрое медленнее. Перезарядка 10 с.",
+		"boar":"Таран\nПодготовка 0,3 с, затем разбег 8 м/с и удар при контакте. Оглушение на 1 с: цель не двигается и атакует втрое медленнее.",
 		"rage":"Боевая ярость\nПовышает урон на 1. Теряет 1 HP каждую секунду в течение 3 с. Перезарядка после окончания 10 с.",
 		"shield":"Щит\nСнижает урон обычных дальних атак на 50%. Магические атаки и способности действуют полностью.",
 		"shield_ranged":"Щит\nСнижает получаемый урон от дальнобойных атак на 50%, включая обычные атаки магов. Урон способностей не снижается.",
@@ -627,30 +660,31 @@ func ability_text(id):
 		"cleave":"Размашистый удар\nНаносит 50% основного урона остальным противникам в радиусе 1,5 м от атакуемой цели.",
 		"heavy_armor":"Тяжёлые доспехи\nСнижает физический урон обычных атак ближнего боя на 25%.",
 		"battle_hammer":"Боевой молот\nПри попадании с вероятностью 20% оглушает цель на 1 с.",
-		"divine_revive":"Божественное воскрешение\nРаз в 15 с воскрешает случайного павшего союзника с 50% здоровья. Один паладин на армию.",
+		"divine_revive":"Божественное воскрешение\nВоскрешает случайного павшего союзника с 50% здоровья. Один паладин на армию.",
 		"pavise":"Щит-павеза\nСнижает урон от дальнобойных атак на 70%.",
-		"blessing":"Благословение\nРаз в 10 с восстанавливает 3 HP случайному раненому союзнику в радиусе 15 м.",
-		"great_blessing":"Великое благословение\nРаз в 10 с восстанавливает 8 HP наиболее раненому союзнику в радиусе 15 м.",
+		"blessing":"Благословение\nВосстанавливает 3 HP случайному раненому союзнику в радиусе 15 м.",
+		"great_blessing":"Великое благословение\nВосстанавливает 8 HP наиболее раненому союзнику в радиусе 15 м.",
 		"purify":"Очищение\nСнимает все негативные эффекты с исцеляемого союзника. Если раненых нет, очищает поражённого эффектами союзника в радиусе 15 м.",
-		"lightning":"Разряд молнии\nРаз в 10 с поражает случайного противника в пределах дальности атаки, нанося 8 магического урона.",
-		"chain_lightning":"Цепная молния\nРаз в 10 с поражает до трёх разных случайных противников в пределах дальности атаки, нанося каждому 8 магического урона.",
-		"water_ball":"Водный шар\nРаз в 15 с наносит цели 12 магического урона и по 4 остальным противникам в радиусе 2 м от неё.",
+		"lightning":"Разряд молнии\nПоражает случайного противника в пределах дальности атаки, нанося 8 магического урона.",
+		"chain_lightning":"Цепная молния\nПоражает до трёх разных случайных противников в пределах дальности атаки, нанося каждому 8 магического урона.",
+		"water_ball":"Водный шар\nНаносит цели 12 магического урона и по 4 остальным противникам в радиусе 2 м от неё.",
 		"plague":"Чума\nНаносит 0,7 урона каждую секунду противникам в радиусе 3 м.",
 		"spirit":"Бестелесность\nШанс промаха обычных атак ближнего и дальнего боя 50%. Магические атаки и способности действуют полностью. Невосприимчив к обездвиживанию и замедлению.",
-		"possess":"Завладение телом\nБерёт врага под контроль на 3 с. Не действует на боссов. Дальность вселения 10 м. Перезарядка 25 с. Нежить и боссы невосприимчивы.",
-		"scream":"Крик банши\nРадиус 10 м. Снижает защиту на 50%% на 10 с. Базовые враги бегут в противоположную сторону 3 с. Перезарядка %s с." % game.rules.screamCooldown,
-		"summon_undead":"Призыв нежити\nПризывает двух обычных скелетов. Подготовка: 2 с. Перезарядка после завершения: 15 с. Первый призыв начинается не раньше 3-й секунды боя.",
+		"possess":"Завладение телом\nБерёт врага под контроль на 3 с. Не действует на боссов. Дальность вселения 10 м. Нежить и боссы невосприимчивы.",
+		"scream":"Крик банши\nРадиус 10 м. Снижает защиту на 50% на 10 с. Базовые враги бегут в противоположную сторону 3 с.",
+		"summon_undead":"Призыв нежити\nПризывает двух обычных скелетов. Подготовка: 2 с.",
 		"cold_breath":"Дыхание холода\nКаждая атака наносит магический урон льдом и снижает скорость атаки цели на 30% на 5 с. Повторные попадания обновляют длительность; эффект не складывается.",
-		"lord_of_dead":"Владыка мёртвых\nПризывает двух случайных скелетов: воина, мага или лучника. Каждый выбирается независимо. Подготовка: 2 с. Перезарядка после завершения: 12 с.",
+		"lord_of_dead":"Владыка мёртвых\nПризывает двух случайных скелетов: воина, мага или лучника. Каждый выбирается независимо. Подготовка: 2 с.",
 		"icy_dread":"Ледяная дрожь\nКаждая атака наносит магический урон льдом и снижает скорость атаки цели на 50% на 5 с. Слабое и сильное замедления не складываются — действует сильнейшее.",
 		"curse":"Магия проклятых\nПри нанесении урона снижает защиту на 1 на 5 с."
 	}
 	var text = PackedStringArray()
 	if id=="lich":text.append("Уникальный юнит — максимум %d на армию" % game.db[id].armyLimit)
 	for skill in game.db[id].skills:
-		text.append(full.get(skill,skill))
+		text.append(ability_annotation(game.db[id],skill,full.get(skill,skill)))
 	if game.rules.enemyAbilities.has(id) and not id in game.db[id].skills:
-		text.append(full.get(id,id))
+		text.append(ability_annotation(game.db[id],id,full.get(id,id)))
+	if id=="spider":text.append("Ядовитый укус · пассивная\nУкусы отравляют: 0,5 урона/с в течение 5 с.")
 	return "\n\n".join(text) if text.size() else "Способностей нет."
 
 func card():
@@ -660,7 +694,7 @@ func card():
 		panel(902,101,356,468,"271e36","d4ad63")
 	caption(d.name,915,110,330,48,25,GOLD,1,serif)
 	button("Карточка воина",920,160,320,34,unit_sheet.bind(d.id),false,17)
-	var info = "HP: %s   Защита: %s\nУрон: %s (%s)\nАтак/с: %s\nСкорость: %s м/с; дальность: %s м\n\n%s" % [d.hp,d.armor,d.damage,"магический" if d.get("magic",false) else "физический",d.rate,d.speed,d.range,ability_text(d.id)]
+	var info = "HP: %s   Защита: %s\nУрон: %s (%s)\nАтак/с: %s\nСкорость: %s м/с; дальность: %s м\n\n%s" % [d.hp,d.armor,d.damage,"магический" if d.get("magic",false) else "физический",d.rate,d.speed,d.range,unit_ability_card(d)]
 	var body_height = 303 if selected>=0 and d.next.is_empty() else 146
 	scroll_text(info,920,204,320,body_height)
 	caption("Характеристики и способности ↕",920,204+body_height,320,17,13,DIM)
@@ -782,6 +816,88 @@ func update_combat_display():
 		# Use combat coordinates even for a defeated model.
 		popup.position=world.camera.unproject_position(Vector3(a.pos.x,model.get_meta("health_height",2.0)+0.65,a.pos.y))-Vector2(95,0)
 
+const ACTIVE_NAMES={
+	"divine_revive":"Божественное воскрешение","blessing":"Благословение",
+	"great_blessing":"Великое благословение и очищение","lightning":"Молния",
+	"chain_lightning":"Цепная молния","water_ball":"Водяной шар",
+	"possess":"Вселение","scream":"Вопль банши","summon_undead":"Призыв скелетов",
+	"lord_of_dead":"Призыв улучшенных скелетов","mist":"Обращение в туман",
+	"leader_shot":"Точный выстрел","arrow_hail":"Град стрел","shadow_step":"Теневой шаг",
+	"shadow_cloak":"Покров теней","elf_roots":"Опутывающие корни","summon_ent":"Призыв энта",
+	"forest_heal":"Сила леса","wind_gust":"Порыв ветра","wind_cover":"Покров ветра",
+	"boar":"Таран","wolf":"Призыв стаи и рывок","spider":"Паутина","bear":"Рёв и оглушение",
+	"wood":"Корни и исцеление","undead":"Проклятие и воскрешение","ogre":"Ярость и разрушительный удар",
+	"harpy":"Пикирование","dragon":"Огненное дыхание и взлёт","griffin":"Пикирование",
+	"elder_tree":"Корни, исцеление и призыв","toad":"Длинный язык","flytrap":"Захват",
+	"hydra":"Ядовитый залп","fungus":"Ядовитые споры","basilisk":"Окаменение","leviathan":"Болотный вихрь"
+}
+
+func _unhandled_input(event):
+	if page!="fight" or not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_LEFT or not event.pressed:return
+	var nearest=null
+	var distance=32.0
+	for i in world.models.size():
+		var a=game.actors[i]
+		var model=world.models[i]
+		if a.hp<=0 or not model.visible:continue
+		var feet=world.camera.unproject_position(model.position)
+		var head=world.camera.unproject_position(model.position+Vector3.UP*model.get_meta("health_height",2.0))
+		var gap=event.position.distance_to(Geometry2D.get_closest_point_to_segment(event.position,feet,head))
+		if gap<distance:
+			distance=gap
+			nearest=a
+	if nearest!=null:
+		inspect_fighter(nearest)
+		get_viewport().set_input_as_handled()
+
+func inspect_fighter(a):
+	inspected_actor=a
+	var d=a.d
+	fight_inspector_description="Урон: %s · Защита: %s · Атак/с: %s\nСкорость: %s м/с · Дальность: %s м\n\n%s" % [
+		combat_number(d.damage),combat_number(d.armor),combat_number(d.rate),
+		combat_number(d.speed),combat_number(d.range),ability_text(d.id)]
+	if fight_inspector==null:
+		fight_inspector=panel(18,96,370,310,"101d2af4","567175")
+		fight_inspector.mouse_filter=Control.MOUSE_FILTER_STOP
+		fight_inspector.z_index=1
+		fight_inspector_text=scroll_text("",30,136,343,258)
+		fight_inspector_text.reparent(fight_inspector,false)
+		fight_inspector_text.position=Vector2(12,40)
+		fight_inspector_text.add_theme_font_size_override("normal_font_size",16)
+		var close=button("Закрыть",0,0,110,30,close_fight_inspector,false,15)
+		close.reparent(fight_inspector,false)
+		close.position=Vector2(248,6)
+	fight_inspector.show()
+	update_fight_inspector()
+
+func close_fight_inspector():
+	inspected_actor=null
+	fight_inspector.hide()
+
+func update_fight_inspector():
+	if inspected_actor==null:return
+	var a=inspected_actor
+	if not is_same(a,game.actors[a.actor_id]):
+		close_fight_inspector()
+		return
+	var d=a.d
+	var lines=PackedStringArray(["[b]%s[/b]" % d.name,"Здоровье: %s / %s" % [combat_number(maxf(0,a.hp)),combat_number(d.hp)]])
+	if a.has("mana"):
+		lines.append("Мана: %s / %s · +%s/с" % [combat_number(a.mana),combat_number(d.maxMana),combat_number(d.manaRegen)])
+	var active=d.get("manaCosts",{}).keys()
+	if d.id=="boar":active.append("boar")
+	for id in active:
+		var wait=maxf(game.ability_cooldown(a,id),game.rules.initialAbilityDelay-game.elapsed)
+		var remaining="%s с" % combat_number(ceilf(wait*10.0-0.00001)/10.0) if wait>0.00001 else "готово"
+		lines.append("%s · %s" % [ACTIVE_NAMES.get(id,id),remaining])
+	var current="\n".join(lines)+"\n\n"+fight_inspector_description
+	if fight_inspector_text.text!=current:
+		# Keep the scroll position while the timers tick.
+		var scroll=fight_inspector_text.get_v_scroll_bar()
+		var offset=scroll.value
+		fight_inspector_text.text=current
+		scroll.value=offset
+
 func draw_fight():
 	world.update_fight(game)
 	for i in game.actors.size():
@@ -792,6 +908,7 @@ func draw_fight():
 			var fg = ColorRect.new()
 			bg.add_child(fg)
 			fg.position = Vector2(1,1)
+			fg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			var event_label = Label.new()
 			event_label.position = Vector2(-60,-29)
 			event_label.size = Vector2(165,25)
@@ -799,6 +916,19 @@ func draw_fight():
 			event_label.add_theme_font_size_override("font_size",15)
 			event_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bg.add_child(event_label)
+			if a.has("mana"):
+				var mana_bg=ColorRect.new()
+				mana_bg.color=Color("102140")
+				mana_bg.position=Vector2(0,9)
+				mana_bg.size=Vector2(45,5)
+				mana_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				bg.add_child(mana_bg)
+				var mana_fill=ColorRect.new()
+				mana_fill.color=Color("559eff")
+				mana_fill.position=Vector2(1,1)
+				mana_fill.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				mana_bg.add_child(mana_fill)
+				bg.set_meta("mana_fill",mana_fill)
 			hp_bars.append(bg)
 			var popup=caption("",0,0,190,28,18,TEXT,1,bold)
 			popup.add_theme_color_override("font_outline_color",Color("101d2a"))
@@ -813,6 +943,9 @@ func draw_fight():
 			fill.color = Color("f07462" if game.team(a) else "78e0bc")
 			fill.size = Vector2(43*clampf(a.hp/a.d.hp,0,1),6)
 			bar.get_child(1).text = a.fx if a.fx_time > 0 else ""
+			if a.has("mana"):
+				bar.get_meta("mana_fill").size=Vector2(43*a.mana/a.d.maxMana,3)
+	update_fight_inspector()
 	update_combat_display()
 	update_clock()
 
@@ -943,7 +1076,7 @@ func unit_sheet(id,from_faction=-1):
 		var unit = ["","",""," уд/с"," м/с"," м"][i]
 		caption(str(values[i]).trim_suffix(".0").replace(".",",")+unit,1070,126+i*45,155,43,25,GOLD,2,bold)
 	panel(520,423,733,190,theme.panel,theme.edge)
-	var ability_panel = scroll_text(ability_text(id),538,435,694,164)
+	var ability_panel = scroll_text(unit_ability_card(d),538,435,694,164)
 	ability_panel.add_theme_font_size_override("normal_font_size",17)
 	panel(28,625,763,70,theme.panel,theme.edge)
 	var desc = caption(d.description,45,629,729,61,20,TEXT)
@@ -980,7 +1113,7 @@ func human_sheet(d,from_faction):
 	place(preview,134,144,495,278)
 	panel(122,435,507,226,theme.panel,theme.edge,2)
 	caption("Способности ↕",141,442,468,35,25,GOLD,0,serif)
-	var ability=scroll_text(ability_text(d.id),141,484,468,164)
+	var ability=scroll_text(unit_ability_card(d),141,484,468,164)
 	ability.add_theme_font_size_override("normal_font_size",18)
 	panel(701,544,454,117,theme.panel,theme.edge,2)
 	caption("Стоимость\n"+("покупки:" if d.shop else "улучшения:"),721,553,288,94,25,GOLD,0,serif)
@@ -1049,6 +1182,7 @@ func lab_details(id,x):
 	var d=game.db[id]
 	var values=[d.hp,d.armor,d.damage,d.rate,d.speed,d.range].map(func(value): return str(value).trim_suffix(".0").replace(".",","))
 	var stats="[b]%s[/b]\nЗдоровье: %s  ·  Броня: %s\nУрон: %s%s  ·  Атак/с: %s\nСкорость: %s м/с\nДальность: %s м\nСтоимость: %s" % [d.name,values[0],values[1],values[2]," (маг.)" if d.get("magic",false) else "",values[3],values[4],values[5],str(d.get("cost",0)).trim_suffix(".0") if d.faction<FactionRules.PLAYABLE_COUNT else "—"]
+	if d.has("maxMana"):stats+="\n"+mana_stats(d)
 	var tabs=TabContainer.new()
 	place(tabs,x,414,294,190)
 	tabs.add_theme_stylebox_override("panel",style("111e2af5","405b65"))

@@ -45,50 +45,52 @@ static func tick(a,dt):
 static func cast(game,a):
 	if not game.abilities_ready() or a.stun>0 or a.daze>0 or a.fear>0:return
 	var skills=a.d.skills
-	if ("blessing" in skills or "great_blessing" in skills) and a.human_cool.heal<=0.00001:
+	var great="great_blessing" in skills
+	var heal_id="great_blessing" if great else "blessing"
+	if (great or "blessing" in skills) and game.can_use_ability(a,heal_id):
 		var allies=wounded(game,a)
-		if "great_blessing" in skills:
+		if great:
 			allies.sort_custom(func(x,y):return x.hp/x.d.hp<y.hp/y.d.hp)
 		else:shuffle_with_rng(allies,game.rng)
 		var patient=allies[0] if not allies.is_empty() else null
-		if patient!=null:
-			game.heal_unit(a,patient,8 if "great_blessing" in skills else 3)
-			game.ability_visual("heal",patient)
-			game.mark(patient,"Исцеление")
-		if "purify" in skills:
-			if patient==null:
-				for v in game.actors:
-					if v.hp>0 and (game.team(v)==game.team(a) or v.side==game.team(a)) and v.pos.distance_to(a.pos)<=15 and DEBUFFS.any(func(key):return v.get(key,0)>0):
-						patient=v
-						break
-			if patient!=null:
+		var heal=patient!=null
+		var purify="purify" in skills
+		if purify and patient==null:
+			for v in game.actors:
+				if v.hp>0 and (game.team(v)==game.team(a) or v.side==game.team(a)) and v.pos.distance_to(a.pos)<=15 and DEBUFFS.any(func(key):return v.get(key,0)>0):
+					patient=v
+					break
+		if patient!=null and game.activate_ability(a,heal_id):
+			if heal:
+				game.heal_unit(a,patient,8 if great else 3)
+				game.ability_visual("heal",patient)
+				game.mark(patient,"Исцеление")
+			if purify:
 				clear_debuffs(patient)
 				game.ability_visual("purify",patient)
-		if patient!=null:a.human_cool.heal=10.0
-	if "divine_revive" in skills and a.human_cool.revive<=0.00001:
+	if "divine_revive" in skills and game.can_use_ability(a,"divine_revive"):
 		var dead=game.actors.filter(func(v):return v.hp<=0 and v.side==game.team(a))
-		if not dead.is_empty():
+		if not dead.is_empty() and game.activate_ability(a,"divine_revive"):
 			var revived=dead[game.rng.randi_range(0,dead.size()-1)]
 			game.revive_unit(a,revived,revived.d.hp*0.5)
 			revived.revived=true
 			revived.cast_left=0
 			clear_debuffs(revived)
 			game.ability_visual("revive",revived)
-			a.human_cool.revive=15.0
-	var enemies=game.actors.filter(func(v):return v.hp>0 and v.get("invisible",0)<=0 and game.team(v)!=game.team(a) and v.pos.distance_to(a.pos)<=a.d.range)
-	if enemies.is_empty():return
-	if ("lightning" in skills or "chain_lightning" in skills) and a.human_cool.lightning<=0.00001:
-		shuffle_with_rng(enemies,game.rng)
-		for i in mini(3 if "chain_lightning" in skills else 1,enemies.size()):
-			game.ability_damage(a,enemies[i],8)
-			game.ability_visual("lightning",a,enemies[i])
-		a.human_cool.lightning=10.0
-	if "water_ball" in skills and a.human_cool.water<=0.00001:
+	var chain="chain_lightning" in skills
+	var lightning_id="chain_lightning" if chain else "lightning"
+	if (chain or "lightning" in skills) and game.can_use_ability(a,lightning_id):
+		var enemies=game.actors.filter(func(v):return v.hp>0 and v.get("invisible",0)<=0 and game.team(v)!=game.team(a) and v.pos.distance_to(a.pos)<=a.d.range)
+		if not enemies.is_empty() and game.activate_ability(a,lightning_id):
+			shuffle_with_rng(enemies,game.rng)
+			for i in mini(3 if chain else 1,enemies.size()):
+				game.ability_damage(a,enemies[i],8)
+				game.ability_visual("lightning",a,enemies[i])
+	if "water_ball" in skills and game.can_use_ability(a,"water_ball"):
 		var victim=game.target(a)
-		if victim!=null and victim.pos.distance_to(a.pos)<=a.d.range:
+		if victim!=null and victim.pos.distance_to(a.pos)<=a.d.range and game.activate_ability(a,"water_ball"):
 			game.ability_visual("water_ball",a,victim,2.0)
 			game.pending_spells.append({"source":a,"target":victim,"position":victim.pos,"side":game.team(a),"due":game.elapsed+0.8})
-			a.human_cool.water=15.0
 
 static func process_spells(game):
 	for spell in game.pending_spells.duplicate():

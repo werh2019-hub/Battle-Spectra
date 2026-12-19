@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Monsters=preload("res://survival_skills.gd")
-var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://Survival.json"))
+var cfg:Dictionary
 var lives:int
 var bonus=false
 var bonus_done=false
@@ -13,7 +13,8 @@ var group_index=0
 var zones=[]
 var waves=[]
 
-func _init(g):
+func _init(g,config):
+	cfg=config
 	lives=int(cfg.lives)
 	for entry in cfg.waves:
 		waves.append(g.rules.waves[int(entry.pve)-1] if entry.has("pve") else entry)
@@ -27,6 +28,7 @@ static func register_monsters(g):
 			"boss":config.bossRewards.has(id),"skills":[],"next":[],"cost":0,
 			"description":"Противник режима выживания."})
 		g.db[id]=data
+	return config
 
 func location(wave):
 	var result=cfg.locations[0]

@@ -82,7 +82,7 @@ func mist(side):
 	g.heal_unit(a,a,0.01)
 	check(is_equal_approx(g.attack_speed_factor(a),1.0),"exact half")
 	a.hp=20
-	g.elapsed=2.70
+	g.elapsed=1.70
 	a.cool=10
 	b.cool=10
 	g.strike(b,a)
@@ -106,10 +106,10 @@ func mist(side):
 	check(not a.mist and not g.pending_hits.is_empty(),"attack resumes at two seconds")
 	g.deal_damage(b,a,1)
 	check(a.hp==19,"vulnerable again")
-	g.elapsed=22.95
+	g.elapsed=21.95
 	g.update_mist(a)
 	check(not a.mist,"cooldown")
-	g.elapsed=23
+	g.elapsed=22
 	g.update_mist(a)
 	check(a.mist,"ready after 20 seconds")
 

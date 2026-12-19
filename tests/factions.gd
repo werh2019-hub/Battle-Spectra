@@ -74,16 +74,16 @@ func run():
 		g.rng.seed=42
 		var caster=g.spawn(id,0,Vector2.ZERO)
 		g.spawn("dragon",1,Vector2(0,-10))
-		g.elapsed=2.999
-		check(not g.advance_summoning(caster),"initial three second delay "+id)
-		g.elapsed=3
-		check(g.advance_summoning(caster) and caster.cast_left==2 and g.actors.size()==2,"cast starts without instant summons "+id)
+		g.elapsed=1.999
+		check(not g.advance_summoning(caster),"initial two second delay "+id)
+		g.elapsed=2
+		check(g.advance_summoning(caster) and caster.cast_left==2 and caster.summon_cool==caster.d.summonCooldown and g.actors.size()==2,"cast starts without instant summons "+id)
 		for tick in 39:g.advance_summoning(caster)
 		check(g.actors.size()==2,"no summons before two seconds "+id)
 		g.advance_summoning(caster)
 		check(g.actors.size()==4 and caster.cast_left==0,"exactly two summons after two seconds "+id)
 		for unit in g.actors.slice(2):check(unit.d.id in caster.d.summonPool and unit.side==0,"correct summon pool and team "+id)
-		check(caster.summon_cool==caster.d.summonCooldown,"cooldown after completion "+id)
+		check(caster.summon_cool==caster.d.summonCooldown,"cooldown not reset after completion "+id)
 		check(not g.advance_summoning(caster),"cooldown blocks repeat "+id)
 		caster.summon_cool=0
 		check(g.advance_summoning(caster),"ready cooldown allows repeat "+id)
@@ -97,7 +97,7 @@ func run():
 	# A dead summoner must never finish its outstanding cast.
 	g=Game.new()
 	g.phase=Game.BATTLE
-	g.elapsed=3
+	g.elapsed=2
 	var caster=g.spawn("necromancer",0,Vector2.ZERO)
 	g.spawn("boar",1,Vector2(0,-10))
 	g.advance_summoning(caster)

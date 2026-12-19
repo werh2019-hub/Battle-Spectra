@@ -23,10 +23,10 @@ func _initialize():
  var druid=g.spawn("nature_lord",0,Vector2.ZERO)
  for key in druid.elf_cool:druid.elf_cool[key]=0
  hidden.invisible=0
- g.elapsed=2.9
+ g.elapsed=1.9
  Game.ElfRules.cast(g,druid)
  check(g.actors.size()==3 and hidden.root==0)
- g.elapsed=3
+ g.elapsed=2
  Game.ElfRules.cast(g,druid)
  check(g.actors.size()==4 and hidden.root==5)
  var archer=g.spawn("elf_leader",0,Vector2.ZERO)

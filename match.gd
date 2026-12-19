@@ -60,13 +60,13 @@ var combat_totals=[{"attack":0.0,"ability":0.0,"heal":0.0},{"attack":0.0,"abilit
 func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 	for unit in rules.units:
 		db[unit.id] = unit
-	Survival.register_monsters(self)
+	var survival_config=Survival.register_monsters(self)
 	faction = side if FactionRules.allowed(side) else -1
 	gold = int(rules.start)
 	remaining = rules.prepare
 	board.resize(40)
 	mode=match_mode
-	if mode in [MODE_SURVIVAL,MODE_LAB]:survival=Survival.new(self)
+	if mode in [MODE_SURVIVAL,MODE_LAB]:survival=Survival.new(self,survival_config)
 	if mode==MODE_DUEL:
 		duel_seed=seed_value if seed_value!=0 else randi()
 		var faction_rng=RandomNumberGenerator.new()
@@ -153,10 +153,24 @@ func opposition():
 		army.append_array(["cub","cub","cub","cub"])
 	return army
 
+# Retain the existing bonus-wave pool and its summon limits.
+func spawn_slot(id,side,bounty_eligible):
+	if survival and (survival.bonus or id=="wood") and (not bounty_eligible or id==survival.cfg.bonus.id):
+		var slot=survival.reusable(self,id,side)
+		if slot>=0:return slot
+		if survival.bonus:
+			var limit=survival.cfg.bonus.limit if side==1 else survival.cfg.bonus.summonLimit
+			if actors.filter(func(v):return v.side==side and not v.get("board_unit",false)).size()>=limit:
+				return -2
+	return -1
+
 func spawn(id, side, pos, weakest = false,bounty_eligible=true):
+	var slot=spawn_slot(id,side,bounty_eligible)
+	if slot==-2:return null
 	var a = {"actor_id":actors.size(), "d":db[id], "side":side, "pos":pos, "previous_pos":pos, "hp":db[id].hp, "weakest":weakest,
 		"chill":0.0, "frost":0.0, "cast_left":0.0, "summon_cool":0.0, "daze":0.0, "charging":0, "charge_left":0.0, "charge_speed":0.0, "charge_target":-1, "charge_direction":Vector2.ZERO, "push_velocity":Vector2.ZERO, "cool":0.0, "hit":0.0, "split":false, "rage":0.0, "ability":0.0, "pulse":1.0,
 		"curse":0.0, "stacks":0, "fear":0.0, "shout":0.0, "control":0.0, "aim":null, "fx":"", "fx_time":0.0, "root":0.0, "stun":0.0, "poison":0.0, "poison_dps":0.0, "roots":0.0, "root_dps":0.0, "weaken":0.0, "buff":0.0, "bonus":0.0, "flight":0.0, "summoned":false, "revived":false}
+	if a.d.has("maxMana"):a.mana=float(a.d.maxMana)
 	if id == "harpy":
 		a.flight = 99999.0
 	a.human_cool={"heal":10.0,"lightning":10.0,"water":15.0,"revive":15.0}
@@ -173,18 +187,12 @@ func spawn(id, side, pos, weakest = false,bounty_eligible=true):
 	a.combat_stats={"attack":0.0,"ability":0.0,"heal":0.0,"received":0.0}
 	ElfRules.initialize(a)
 	if id=="griffin":a.flight=99999.0
-	if survival and (survival.bonus or id=="wood") and (not bounty_eligible or id==survival.cfg.bonus.id):
-		var slot=survival.reusable(self,id,side)
-		if slot>=0:
-			a.actor_id=slot
-			actors[slot]=a
-			incoming_damage.erase(slot)
-			return a
-		if survival.bonus:
-			var limit=survival.cfg.bonus.limit if side==1 else survival.cfg.bonus.summonLimit
-			if actors.filter(func(v):return v.side==side and not v.get("board_unit",false)).size()>=limit:
-				return null
-	actors.append(a)
+	if slot>=0:
+		a.actor_id=slot
+		actors[slot]=a
+		incoming_damage.erase(slot)
+	else:
+		actors.append(a)
 	return a
 
 func start():
@@ -278,28 +286,81 @@ func apply_debuff(a,key,duration):
 func attack_speed_factor(a):
 	return FactionRules.attack_speed_factor(a)
 
+# Active abilities keep their original timer slots and starting delays.
+const HUMAN_TIMERS={
+	"blessing":"heal","great_blessing":"heal","divine_revive":"revive",
+	"lightning":"lightning","chain_lightning":"lightning","water_ball":"water"}
+const ELF_TIMERS={
+	"elf_roots":"roots","summon_ent":"ent","forest_heal":"heal",
+	"wind_gust":"gust","wind_cover":"wind","leader_shot":"precision",
+	"arrow_hail":"hail","shadow_step":"dash","shadow_cloak":"cloak"}
+
+func ability_cooldown(a,id):
+	if HUMAN_TIMERS.has(id):return a.human_cool[HUMAN_TIMERS[id]]
+	if ELF_TIMERS.has(id):return a.elf_cool[ELF_TIMERS[id]]
+	if id in ["summon_undead","lord_of_dead"]:return a.summon_cool
+	if id=="mist":return maxf(0,a.get("mist_ready",0.0)-elapsed)
+	return a.ability
+
+func ability_duration(d,id):
+	if d.get("abilityCooldowns",{}).has(id):return float(d.abilityCooldowns[id])
+	match id:
+		"summon_undead","lord_of_dead":return float(d.summonCooldown)
+		"mist":return float(d.mistCooldown)
+		"scream":return float(rules.screamCooldown)
+		"rage":return 13.0
+	if d.has("cast"):return float(d.cast.cooldown)
+	return float(rules.enemyAbilities.get(id,{}).get("cooldown",0))
+
+func can_use_ability(a,id):
+	if a.hp<=0 or not abilities_ready() or ability_cooldown(a,id)>0.00001:return false
+	return a.get("mana",0.0)+0.00001>=float(a.d.get("manaCosts",{}).get(id,0))
+
+# Call only after validating the target and any summon limits.
+func activate_ability(a,id):
+	if not can_use_ability(a,id):return false
+	if a.has("mana"):
+		a.mana=maxf(0,a.mana-float(a.d.manaCosts.get(id,0)))
+	var duration=ability_duration(a.d,id)
+	if HUMAN_TIMERS.has(id):a.human_cool[HUMAN_TIMERS[id]]=duration
+	elif ELF_TIMERS.has(id):a.elf_cool[ELF_TIMERS[id]]=duration
+	elif id in ["summon_undead","lord_of_dead"]:a.summon_cool=duration
+	elif id=="mist":a.mist_ready=elapsed+duration
+	else:a.ability=duration
+	return true
+
 func advance_summoning(a):
 	if not a.d.has("summonPool"):
 		return false
+	var skill="lord_of_dead" if "lord_of_dead" in a.d.skills else "summon_undead"
 	if a.cast_left>0:
 		a.cast_left=maxf(0,a.cast_left-STEP)
 		if a.cast_left<=0.00001:
 			var enemy=target(a)
 			var forward=a.pos.direction_to(enemy.pos) if enemy!=null else Vector2(0,-1 if team(a)==0 else 1)
 			var lateral=Vector2(-forward.y,forward.x)
+			var spawned=0
 			for i in int(a.d.summonCount):
 				var id=a.d.summonPool[rng.randi_range(0,a.d.summonPool.size()-1)]
 				var unit=spawn(id,team(a),(a.pos+forward*0.7+lateral*(i*1.0-0.5)).clamp(FIELD_MIN,FIELD_MAX),false,false)
-				if unit!=null:ability_visual("summon_undead",unit)
-			a.summon_cool=float(a.d.summonCooldown)
-			mark(a,"Призвано: 2 скелета")
+				if unit!=null:
+					spawned+=1
+					ability_visual("summon_undead",unit)
+			if spawned>0:
+				mark(a,"Призвано: %d" % spawned)
+			else:
+				# Another summoner can fill the bonus pool during the windup.
+				a.mana=minf(a.d.maxMana,a.mana+a.d.manaCosts[skill])
+				a.summon_cool=0.0
 		return true
-	if a.summon_cool<=0 and abilities_ready() and target(a)!=null:
+	if not can_use_ability(a,skill):return false
+	var enemy=target(a)
+	if enemy!=null and a.d.summonPool.any(func(unit_id):return spawn_slot(unit_id,team(a),false)!=-2) and activate_ability(a,skill):
 		for pending in pending_hits.duplicate():
 			if pending.a.actor_id==a.actor_id and not pending.launched:
 				remove_hit(pending)
 		a.cast_left=float(a.d.castTime)
-		a.aim=target(a).pos
+		a.aim=enemy.pos
 		ability_visual("cast_summon",a,null,0.9)
 		mark(a,"Призыв · 2 с")
 		return true
@@ -307,13 +368,12 @@ func advance_summoning(a):
 
 func update_mist(a):
 	a.mist=elapsed+0.00001<a.get("mist_until",0.0)
-	if a.mist or not abilities_ready() or elapsed+0.00001<a.get("mist_ready",0.0):return
+	if a.mist or not can_use_ability(a,"mist"):return
 	if a.hp>=a.d.hp*a.d.mistThreshold or a.stun>0 or a.daze>0 or a.fear>0:return
 	var enemy=target(a)
-	if enemy==null or enemy.pos.distance_to(a.pos)>a.d.mistRange:return
+	if enemy==null or enemy.pos.distance_to(a.pos)>a.d.mistRange or not activate_ability(a,"mist"):return
 	a.mist=true
 	a.mist_until=elapsed+a.d.mistDuration
-	a.mist_ready=elapsed+a.d.mistCooldown
 	a.hit=0.0
 	for hit in pending_hits.duplicate():
 		if hit.a.actor_id==a.actor_id and not hit.launched:remove_hit(hit)
@@ -491,12 +551,22 @@ func enemy_skills(a,b,dist):
 		Survival.Monsters.cast(self,a,b,dist)
 		return
 	var id = a.d.id
-	if not rules.enemyAbilities.has(id) or a.ability > 0:
+	if not rules.enemyAbilities.has(id) or not can_use_ability(a,id):
 		return
 	var cfg = rules.enemyAbilities[id]
 	if dist > cfg.get("range",a.d.range):
 		return
-	a.ability = cfg.cooldown
+	var can_root=not FactionRules.immune_to_debuffs(b) and not "spirit" in b.d.skills
+	if id=="spider" and not can_root:return
+	if id=="wood" and not can_root and not actors.any(func(v):return v.hp>0 and v.hp<v.d.hp and team(v)==team(a) and v.pos.distance_to(a.pos)<=cfg.radius):return
+	var revived=null
+	if id=="undead":
+		for v in actors:
+			if v.side==a.side and v.hp<=0 and not v.revived and not v.d.get("boss",false):
+				revived=v
+				break
+		if revived==null and FactionRules.immune_to_debuffs(b):return
+	if not activate_ability(a,id):return
 	match id:
 		"boar":
 			a.charging=1
@@ -514,7 +584,8 @@ func enemy_skills(a,b,dist):
 			if not a.summoned:
 				a.summoned = true
 				for i in int(cfg.summons):
-					ability_visual("summon",spawn("pup",team(a),a.pos+Vector2((i-1)*0.55,-0.5),false,false))
+					var pup=spawn("pup",team(a),a.pos+Vector2((i-1)*0.55,-0.5),false,false)
+					if pup!=null:ability_visual("summon",pup)
 			mark(a,"Рывок и призыв стаи")
 		"spider":
 			ability_visual("web_shot",a,b)
@@ -553,13 +624,11 @@ func enemy_skills(a,b,dist):
 			if not FactionRules.immune_to_debuffs(b):
 				apply_debuff(b,"weaken",cfg.duration)
 				mark(b,"Проклятие")
-			for v in actors:
-				if v.side == a.side and v.hp <= 0 and not v.revived and not v.d.get("boss",false):
-					revive_unit(a,v,v.d.hp*cfg.reviveFraction)
-					v.revived = true
-					ability_visual("revive",v)
-					mark(v,"Воскрешение")
-					break
+			if revived!=null:
+				revive_unit(a,revived,revived.d.hp*cfg.reviveFraction)
+				revived.revived=true
+				ability_visual("revive",revived)
+				mark(revived,"Воскрешение")
 			mark(a,"Проклятие и воскрешение")
 		"ogre":
 			ability_visual("rage",a,b,2.0)
@@ -572,7 +641,7 @@ func enemy_skills(a,b,dist):
 		"harpy":
 			var back = b
 			for v in actors:
-				if v.hp>0 and team(v)!=team(a) and v.d.range>3:
+				if v.hp>0 and v.get("invisible",0)<=0 and team(v)!=team(a) and v.d.range>3:
 					back = v
 					break
 			ability_visual("dive",a,back)
@@ -595,15 +664,16 @@ func skills(a,b,dist):
 		a.rage = 3.0
 		a.ability = 13.0
 		a.pulse = 1.0
-	if abilities_ready() and "scream" in a.d.skills and a.ability <= 0 and dist <= 10:
-		for v in actors:
-			if team(v) != team(a) and v.hp > 0 and a.pos.distance_to(v.pos) <= 10 and not FactionRules.immune_to_debuffs(v):
+	if "scream" in a.d.skills and dist<=10 and can_use_ability(a,"scream"):
+		var victims=actors.filter(func(v):return team(v)!=team(a) and v.hp>0 and a.pos.distance_to(v.pos)<=10 and not FactionRules.immune_to_debuffs(v))
+		if not victims.is_empty() and activate_ability(a,"scream"):
+			for v in victims:
 				apply_debuff(v,"shout",10.0)
-				if v.d.shop or (v.d.faction == FactionRules.CREATURES and not v.d.get("boss",false)):
+				if v.d.shop or (v.d.faction==FactionRules.CREATURES and not v.d.get("boss",false)):
 					apply_debuff(v,"fear",3.0)
-		ability_visual("scream",a,null,10.0)
-		a.ability = rules.screamCooldown
-	if abilities_ready() and "possess" in a.d.skills and a.ability <= 0:
+			ability_visual("scream",a,null,10.0)
+	# Possession spends mana only after finding a valid victim.
+	if "possess" in a.d.skills and can_use_ability(a,"possess"):
 		var victim=null
 		var nearest=rules.possessRange
 		for v in actors:
@@ -613,7 +683,7 @@ func skills(a,b,dist):
 			if distance<=nearest:
 				nearest=distance
 				victim=v
-		if victim!=null:
+		if victim!=null and activate_ability(a,"possess"):
 			ability_visual("possess",a,victim)
 			apply_debuff(victim,"control",3.0)
 			victim.cool=0.0
@@ -621,7 +691,6 @@ func skills(a,b,dist):
 			for hit in pending_hits.duplicate():
 				if team(hit.a)==team(hit.b):
 					remove_hit(hit)
-			a.ability=25.0
 			a.aim=victim.pos
 			a.hit=0.9
 			a.cool=maxf(a.cool,0.9)
@@ -679,7 +748,10 @@ func step():
 	# Resolve mist before any actor, projectile or periodic damage for this tick.
 	for a in actors:
 		a.previous_pos = a.pos
-		if a.hp>0 and a.d.has("mistDuration"):update_mist(a)
+		if a.hp<=0:continue
+		if a.has("mana"):
+			a.mana=clampf(a.mana+a.d.manaRegen*STEP,0.0,a.d.maxMana)
+		if a.d.has("mistDuration"):update_mist(a)
 	if survival:survival.tick(self)
 	HumanRules.refresh_auras(self)
 	ElfRules.refresh_auras(self)

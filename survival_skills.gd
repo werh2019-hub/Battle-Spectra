@@ -27,7 +27,7 @@ static func description(d):
 			"fungus":detail="Ядовитые споры\nПоражает всех врагов в радиусе %s м от цели: %s урона и яд на %s с по %s урона/с." % [c.radius,c.hit,c.poison[1],c.poison[0]]
 			"leviathan":detail="Болотный вихрь\nНаносит %s урона врагам в радиусе %s м и притягивает цель на %s м. Оставляет зону радиусом %s м на %s с: %s урона/с." % [c.hit,c.radius,c.pull,c.zoneRadius,c.zoneTime,c.zoneDps]
 		if not detail.is_empty():
-			parts.append(detail+"\nАктивная · дальность %s м · перезарядка %s с." % [c.reach,c.cooldown])
+			parts.append(detail+"\nАктивная · %s маны · дальность %s м · перезарядка %s с." % [d.manaCosts.get(d.id,0),c.reach,c.cooldown])
 	return "\n\n".join(parts) if not parts.is_empty() else "Способностей нет."
 
 static func tick(g,a):
@@ -70,9 +70,22 @@ static func poison(g,a,v,c):
 
 static func cast(g,a,b,dist):
 	var c=a.d.cast
-	if a.ability>0 or dist>c.reach:return
-	a.ability=c.cooldown
+	var id=a.d.id
+	if dist>c.reach or not g.can_use_ability(a,id):return
 	var foes=g.actors.filter(func(v):return v.hp>0 and g.team(a)!=g.team(v) and v.invisible<=0)
+	var immune=g.FactionRules.immune_to_debuffs(b)
+	var spirit_count=0
+	match id:
+		"toad":
+			if immune or "spirit" in b.d.skills or dist<=1:return
+		"flytrap","basilisk":
+			if immune:return
+		"elder_tree":
+			spirit_count=g.actors.filter(func(v):return v.d.id=="wood" and v.hp>0).size()
+			var can_summon=spirit_count<int(c.limit) and g.spawn_slot("wood",a.side,false)!=-2
+			var can_root=foes.any(func(v):return a.pos.distance_to(v.pos)<=c.radius and not g.FactionRules.immune_to_debuffs(v))
+			if not can_summon and not can_root and a.hp>=a.d.hp:return
+	if not g.activate_ability(a,id):return
 	match a.d.id:
 		"griffin":
 			g.ability_visual("dive",a,b)
@@ -86,11 +99,10 @@ static func cast(g,a,b,dist):
 				if a.pos.distance_to(v.pos)<=c.radius and g.apply_debuff(v,"root",c.root):
 					g.mark(v,"Корни")
 			g.heal_unit(a,a,c.heal)
-			var spirits=g.actors.filter(func(v):return v.d.id=="wood" and v.hp>0).size()
-			for i in mini(int(c.summon),int(c.limit)-spirits):
+			for i in mini(int(c.summon),int(c.limit)-spirit_count):
 				var at=(a.pos+Vector2(-1 if i%2==0 else 1,1)).clamp(g.FIELD_MIN,g.FIELD_MAX)
 				var spirit=g.spawn("wood",a.side,at,false,false)
-				g.ability_visual("summon",spirit)
+				if spirit!=null:g.ability_visual("summon",spirit)
 		"toad":pull(g,a,b,c.pull)
 		"flytrap","basilisk":
 			var stone=a.d.id=="basilisk"
