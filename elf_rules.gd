@@ -124,6 +124,9 @@ static func cast(g,a):
  if "summon_ent" in skills and a.elf_cool.ent<=0.00001:
   var id="ancient_ent" if a.d.id=="nature_lord" else "small_ent"
   var summoned=g.spawn(id,g.team(a),(a.pos+a.pos.direction_to(b.pos)*1.0).clamp(g.FIELD_MIN,g.FIELD_MAX),false,false)
+  if summoned==null:
+   a.elf_cool.ent=1.0
+   return
   summoned.summoned=true
   g.ability_visual("summon",summoned)
   a.elf_cool.ent=20.0

@@ -1,0 +1,364 @@
+{
+  "lives": 5,
+  "locations": [
+    {
+      "start": 1,
+      "name": "Дикий лес",
+      "theme": "forest"
+    },
+    {
+      "start": 11,
+      "name": "Топи забвения",
+      "theme": "swamp"
+    }
+  ],
+  "bonus": {
+    "after": 10,
+    "id": "troll",
+    "limit": 48,
+    "summonLimit": 40,
+    "lossReward": false,
+    "tax": false,
+    "groups": [
+      {
+        "start": 0,
+        "count": 5,
+        "interval": 10
+      },
+      {
+        "start": 30,
+        "count": 6,
+        "interval": 8
+      },
+      {
+        "start": 60,
+        "count": 8,
+        "interval": 6
+      },
+      {
+        "start": 90,
+        "count": 10,
+        "interval": 4
+      },
+      {
+        "start": 120,
+        "count": 10,
+        "interval": 2
+      }
+    ]
+  },
+  "waves": [
+    {
+      "pve": 1
+    },
+    {
+      "pve": 2
+    },
+    {
+      "pve": 3
+    },
+    {
+      "pve": 4
+    },
+    {
+      "pve": 5
+    },
+    {
+      "pve": 6
+    },
+    {
+      "id": "mantis",
+      "count": 9
+    },
+    {
+      "id": "troll",
+      "count": 8
+    },
+    {
+      "id": "griffin",
+      "count": 10
+    },
+    {
+      "id": "elder_tree",
+      "count": 1
+    },
+    {
+      "id": "toad",
+      "count": 11
+    },
+    {
+      "id": "bloodsucker",
+      "count": 13
+    },
+    {
+      "id": "flytrap",
+      "count": 10
+    },
+    {
+      "id": "croc",
+      "count": 11
+    },
+    {
+      "id": "hydra",
+      "count": 1
+    },
+    {
+      "id": "fungus",
+      "count": 12
+    },
+    {
+      "id": "leech",
+      "count": 14
+    },
+    {
+      "id": "basilisk",
+      "count": 12
+    },
+    {
+      "id": "mud",
+      "count": 12
+    },
+    {
+      "id": "leviathan",
+      "count": 1
+    }
+  ],
+  "bossRewards": {
+    "bear": 10,
+    "elder_tree": 15,
+    "hydra": 20,
+    "leviathan": 25
+  },
+  "killRewards": {
+    "mantis": 3,
+    "troll": 4,
+    "griffin": 4,
+    "toad": 3,
+    "bloodsucker": 3,
+    "flytrap": 4,
+    "croc": 4,
+    "fungus": 4,
+    "leech": 4,
+    "basilisk": 5,
+    "mud": 5
+  },
+  "monsters": {
+    "mantis": {
+      "name": "Гигантский богомол",
+      "model": "spider",
+      "hp": 33,
+      "damage": 4,
+      "armor": 1,
+      "speed": 1.65,
+      "rate": 1.8,
+      "range": 1.5,
+      "bleed": [
+        1,
+        3
+      ]
+    },
+    "troll": {
+      "name": "Лесной тролль",
+      "model": "ogre",
+      "hp": 65,
+      "damage": 7,
+      "armor": 3,
+      "speed": 1,
+      "rate": 1,
+      "range": 1.5,
+      "regen": 1.5
+    },
+    "griffin": {
+      "name": "Грифон",
+      "model": "harpy",
+      "hp": 48,
+      "damage": 6,
+      "armor": 2,
+      "speed": 1.5,
+      "rate": 1,
+      "range": 5,
+      "cast": {
+        "reach": 7,
+        "cooldown": 10,
+        "hit": 7,
+        "ground": 5
+      }
+    },
+    "elder_tree": {
+      "name": "Древний энт",
+      "model": "ancient_ent",
+      "hp": 490,
+      "damage": 11,
+      "armor": 5,
+      "speed": 0.8,
+      "rate": 0.8,
+      "range": 3,
+      "cast": {
+        "reach": 12,
+        "cooldown": 12,
+        "radius": 12,
+        "root": 2,
+        "heal": 25,
+        "summon": 2,
+        "limit": 6
+      }
+    },
+    "toad": {
+      "name": "Гигантская жаба",
+      "model": "slime",
+      "hp": 56,
+      "damage": 7,
+      "armor": 2,
+      "speed": 1.1,
+      "rate": 1,
+      "range": 2,
+      "cast": {
+        "reach": 10,
+        "cooldown": 8,
+        "pull": 7
+      }
+    },
+    "bloodsucker": {
+      "name": "Кровосос",
+      "model": "spider",
+      "hp": 50,
+      "damage": 6,
+      "armor": 1,
+      "speed": 1.6,
+      "rate": 1.4,
+      "range": 1.4,
+      "drain": 0.35
+    },
+    "flytrap": {
+      "name": "Растение-людоед",
+      "model": "wood",
+      "hp": 80,
+      "damage": 9,
+      "armor": 3,
+      "speed": 0.8,
+      "rate": 0.9,
+      "range": 4,
+      "cast": {
+        "reach": 6,
+        "cooldown": 7,
+        "hold": 1.8
+      }
+    },
+    "croc": {
+      "name": "Болотный крокодил",
+      "model": "boar",
+      "hp": 85,
+      "damage": 9,
+      "armor": 6,
+      "speed": 1.2,
+      "rate": 1,
+      "range": 1.6,
+      "bleed": [
+        2,
+        4
+      ]
+    },
+    "hydra": {
+      "name": "Болотная гидра",
+      "model": "slime",
+      "hp": 850,
+      "damage": 14,
+      "armor": 6,
+      "speed": 1,
+      "rate": 1,
+      "range": 4,
+      "regen": 4,
+      "cast": {
+        "reach": 9,
+        "cooldown": 5,
+        "targets": 3,
+        "hit": 10,
+        "poison": [
+          2,
+          4
+        ]
+      }
+    },
+    "fungus": {
+      "name": "Грибник",
+      "model": "wood",
+      "hp": 77,
+      "damage": 8,
+      "armor": 3,
+      "speed": 1,
+      "rate": 1,
+      "range": 7,
+      "cast": {
+        "reach": 9,
+        "cooldown": 8,
+        "radius": 3,
+        "hit": 5,
+        "poison": [
+          2,
+          4
+        ]
+      }
+    },
+    "leech": {
+      "name": "Гигантская пиявка",
+      "model": "slime",
+      "hp": 82,
+      "damage": 9,
+      "armor": 2,
+      "speed": 1.35,
+      "rate": 1.2,
+      "range": 1.5,
+      "drain": 0.6
+    },
+    "basilisk": {
+      "name": "Василиск",
+      "model": "wolf",
+      "hp": 100,
+      "damage": 10,
+      "armor": 4,
+      "speed": 1.1,
+      "rate": 1,
+      "range": 3,
+      "cast": {
+        "reach": 8,
+        "cooldown": 9,
+        "hold": 2
+      }
+    },
+    "mud": {
+      "name": "Грязевой элементаль",
+      "model": "ogre",
+      "hp": 115,
+      "damage": 10,
+      "armor": 5,
+      "speed": 0.95,
+      "rate": 1,
+      "range": 2,
+      "resist": 0.25,
+      "slow": [
+        0.35,
+        3
+      ]
+    },
+    "leviathan": {
+      "name": "Болотный левиафан",
+      "model": "slime",
+      "hp": 1400,
+      "damage": 17,
+      "armor": 7,
+      "speed": 1.1,
+      "rate": 1.1,
+      "range": 5,
+      "cast": {
+        "reach": 16,
+        "cooldown": 7,
+        "radius": 12,
+        "hit": 15,
+        "pull": 5,
+        "zoneRadius": 4,
+        "zoneDps": 4,
+        "zoneTime": 5
+      }
+    }
+  }
+}

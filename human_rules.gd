@@ -1,6 +1,6 @@
 extends RefCounted
 # Human abilities stay separate from rendering and work with either army.
-const DEBUFFS=["chill","frost","daze","control","fear","shout","curse","root","stun","poison","roots","weaken"]
+const DEBUFFS=["chill","frost","daze","control","fear","shout","curse","root","stun","poison","roots","weaken","bleed","slow_time"]
 
 static func shield_factor(a):
 	return 0.3 if "pavise" in a.d.skills else (0.5 if "shield_ranged" in a.d.skills or "shield" in a.d.skills else 1.0)

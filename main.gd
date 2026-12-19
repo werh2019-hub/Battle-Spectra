@@ -30,6 +30,7 @@ var settings = ConfigFile.new()
 var nickname = "Командир"
 var crystals = 0
 var pace = 1
+var survival_status
 var timer_label
 var hint
 var selected = -1
@@ -209,7 +210,8 @@ func play_modes():
 	dialog("Играть")
 	button("Тренировка с ИИ",315,220,650,72,choose,true,25)
 	button("Один на один с ботом",315,310,650,72,choose.bind(Game.MODE_DUEL),false,25)
-	var online=button("Сетевая битва · в разработке",315,400,650,58,func():pass,false,22)
+	button("Выживание",315,400,650,72,choose.bind(Game.MODE_SURVIVAL),false,25)
+	var online=button("Сетевая битва · в разработке",315,488,650,58,func():pass,false,22)
 	online.disabled=true
 
 func discord():
@@ -232,7 +234,7 @@ func dialog(title):
 
 func choose(match_mode=Game.MODE_PVE):
 	var duel=match_mode==Game.MODE_DUEL
-	dialog("Один на один с ботом" if duel else "Тренировка с ИИ")
+	dialog("Выживание" if match_mode==Game.MODE_SURVIVAL else ("Один на один с ботом" if duel else "Тренировка с ИИ"))
 	caption("Выбери фракцию",269,169,430 if duel else 743,48,23,DIM,1)
 	if duel:
 		var opponent=OptionButton.new()
@@ -264,6 +266,8 @@ func choose(match_mode=Game.MODE_PVE):
 		button(FACTIONS[i],x+9,379,163,65,begin.bind(i,match_mode),true,24)
 	if duel:
 		caption("11 раундов · игрок и бот начинают с 60 золота.\nПобеда +30 · поражение +20 · людям ещё +10.\nАрмии сохраняются. 11-й бой решает исход матча.",269,473,743,78,17,DIM,1)
+	elif match_mode==Game.MODE_SURVIVAL:
+		caption("После поражения теряется жизнь. Волна повторяется.\nПобеди последнего босса, пока остались жизни.",269,474,743,74,18,DIM,1)
 	else:caption("Сетевая битва в разработке",475,565,532,54,20,DIM,2)
 
 func tree_span(id):
@@ -445,10 +449,20 @@ func setup():
 
 func top():
 	panel(0,0,1280,84,INK,"567175",0)
-	caption("Раунд  %d / %d" % [game.round_no,game.rules.rounds+1],26,13,244,54,25,TEXT,0,bold)
-	var wave_text = "Финал против ИИ" if game.final_round() else "Волна %d   ·   %s" % [game.wave,game.db[game.opposition()[0]].name]
-	if game.mode==Game.MODE_DUEL:wave_text=("Финал 1×1" if game.final_round() else "Бот: "+FACTIONS[game.bot_faction])+"   ·   Счёт %d:%d" % [game.score[0],game.score[1]]
-	caption(wave_text,266,16,430,48,22,DIM,1)
+	if game.survival:
+		var run=game.survival
+		var place_name=run.location(game.wave).name
+		var title="Бесконечный натиск" if run.bonus else "Волна %d / %d" % [game.wave,run.waves.size()]
+		caption(title,18,3,325,41,23,GOLD,0,bold)
+		caption(place_name,18,41,325,33,19,DIM)
+		var enemy=game.db[run.cfg.bonus.id if run.bonus else run.waves[game.wave-1].id]
+		survival_status=caption(("БОСС · " if enemy.boss else "")+enemy.name,342,4,348,39,19,GOLD if enemy.boss else TEXT,1,bold)
+		caption("Жизни: %d / %d" % [run.lives,run.cfg.lives],342,42,348,32,19,TEXT,1)
+	else:
+		caption("Раунд  %d / %d" % [game.round_no,game.rules.rounds+1],26,13,244,54,25,TEXT,0,bold)
+		var wave_text = "Финал против ИИ" if game.final_round() else "Волна %d   ·   %s" % [game.wave,game.db[game.opposition()[0]].name]
+		if game.mode==Game.MODE_DUEL:wave_text=("Финал 1×1" if game.final_round() else "Бот: "+FACTIONS[game.bot_faction])+"   ·   Счёт %d:%d" % [game.score[0],game.score[1]]
+		caption(wave_text,266,16,430,48,22,DIM,1)
 	timer_label = caption("",695,9,142,62,27,GOLD,1,bold)
 	gold_label=caption("%d золота" % game.gold,842,12,241,56,24,GOLD,1,bold)
 	button("В меню",1101,15,155,53,menu,false,19)
@@ -634,6 +648,7 @@ func show_fight():
 	reset("fight")
 	world.playback_speed = combat_speed()
 	world.battle_view()
+	world.set_location(game)
 	if lab_active:
 		lab_battle_controls()
 	else:
@@ -732,9 +747,42 @@ func update_clock():
 		var t = ceili(game.remaining)
 		timer_label.text = "%02d:%02d" % [t/60,t%60]
 	else:
-		timer_label.text = ""
+		var seconds=int(game.elapsed)
+		timer_label.text = "%02d:%02d" % [seconds/60,seconds%60] if game.survival else ""
+		if game.survival and game.survival.bonus:
+			survival_status.text="Троллей убито: %d · +%d зол." % [game.survival.kills,game.kill_gold]
+
+func survival_result():
+	reset("result")
+	var run=game.survival
+	var title="Волна %d / %d · %s" % [game.wave,run.waves.size(),run.location(game.wave).name]
+	var headline="Победа" if game.won else "Поражение"
+	var action="Следующая волна" if game.won else "Повторить волну"
+	var detail="Жизни: %d / %d" % [run.lives,run.cfg.lives]
+	if run.ended():
+		headline="Выживание пройдено" if run.cleared else "Жизни закончились"
+		action="В главное меню"
+	elif run.bonus:
+		title="Бесконечный натиск"
+		headline="Натиск завершён"
+		detail="Убито троллей: %d · Жизнь не потеряна" % run.kills
+		action="К волне %d" % (game.wave+1)
+	elif game.won and game.wave==run.cfg.bonus.after:
+		action="Бонус · Бесконечный натиск"
+		detail="Сражайся за золото без риска потерять жизнь"
+	panel(0,0,1280,720,"0a172674","0a172674",0)
+	panel(310,158,660,404,INK,"d2b178",14)
+	caption(title,330,186,620,42,22,DIM,1)
+	caption(headline,330,231,620,74,40,GOLD,1,serif)
+	caption(detail,330,305,620,42,21,TEXT,1)
+	caption("За бой: +%d · За убийства: +%d" % [game.reward,game.kill_gold],330,355,620,38,21,TEXT,1)
+	caption("Всего золота: %d" % game.gold,330,395,620,38,22,GOLD,1,bold)
+	button(action,390,461,500,63,proceed,true,22)
 
 func result():
+	if game.survival:
+		survival_result()
+		return
 	if game.final_round() and game.won:
 		crystals += game.reward
 		save()
@@ -759,7 +807,9 @@ func proceed():
 		menu()
 	else:
 		game.next_round()
-		setup()
+		if game.survival and game.survival.bonus:
+			start_battle()
+		else:setup()
 
 func _process(dt):
 	world.playback_speed = 0.0 if lab_active and (lab_paused or page=="lab_result") else combat_speed()
@@ -772,7 +822,9 @@ func _process(dt):
 	elif page == "fight":
 		if lab_active and lab_paused:
 			return
-		game.advance(dt * combat_speed())
+		# Avoid a long catch-up loop on mobile after resuming an endless fight.
+		var frame_time=minf(dt,0.5) if game.survival and game.survival.bonus else dt
+		game.advance(frame_time * combat_speed())
 		draw_fight()
 		if game.phase == Game.RESULT:
 			if lab_active:

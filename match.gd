@@ -4,6 +4,9 @@ const FactionRules=preload("res://faction_rules.gd")
 const HumanRules=preload("res://human_rules.gd")
 const ElfRules=preload("res://elf_rules.gd")
 const BotArmy=preload("res://bot_army.gd")
+const Survival=preload("res://survival.gd")
+const MODE_SURVIVAL="survival"
+var survival
 const MODE_PVE="pve"
 const MODE_DUEL="duel"
 const PREP = 0
@@ -61,6 +64,7 @@ func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 	remaining = rules.prepare
 	board.resize(40)
 	mode=match_mode
+	if mode==MODE_SURVIVAL:survival=Survival.new(self)
 	if mode==MODE_DUEL:
 		duel_seed=seed_value if seed_value!=0 else randi()
 		var faction_rng=RandomNumberGenerator.new()
@@ -77,6 +81,7 @@ func prepare_bot():
 	bot_prepared_round=round_no
 
 func final_round():
+	if survival:return survival.ended()
 	return round_no > rules.rounds
 
 func lab_allowed(id):
@@ -131,11 +136,12 @@ static func cell_pos(i: int):
 	return Vector2((i%8 - 3.5)*1.25, 1 + (i/8)*1.25)
 
 func opposition():
+	if survival and survival.bonus:return []
 	if mode==MODE_DUEL:
 		return bot.board.filter(func(slot):return slot!=null).map(func(slot):return slot.id)
 	if final_round():
 		return rules.finalArmy.duplicate()
-	var entry = rules.waves[mini(wave, rules.waves.size()) - 1]
+	var entry = survival.waves[wave-1] if survival else rules.waves[mini(wave, rules.waves.size()) - 1]
 	var army = []
 	for n in int(entry.count):
 		army.append(entry.id)
@@ -162,6 +168,18 @@ func spawn(id, side, pos, weakest = false,bounty_eligible=true):
 	a.root_side=-1
 	a.combat_stats={"attack":0.0,"ability":0.0,"heal":0.0,"received":0.0}
 	ElfRules.initialize(a)
+	if id=="griffin":a.flight=99999.0
+	if survival and (survival.bonus or id=="wood") and (not bounty_eligible or id==survival.cfg.bonus.id):
+		var slot=survival.reusable(self,id,side)
+		if slot>=0:
+			a.actor_id=slot
+			actors[slot]=a
+			incoming_damage.erase(slot)
+			return a
+		if survival.bonus:
+			var limit=survival.cfg.bonus.limit if side==1 else survival.cfg.bonus.summonLimit
+			if actors.filter(func(v):return v.side==side and not v.get("board_unit",false)).size()>=limit:
+				return null
 	actors.append(a)
 	return a
 
@@ -187,7 +205,8 @@ func start():
 	drawn=false
 	for i in 40:
 		if board[i]:
-			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,board[i].weakest)
+			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,board[i].weakest).board_unit=true
+	if survival:survival.start(self)
 	if mode==MODE_DUEL:
 		for i in 40:
 			if bot.board[i]:
@@ -213,7 +232,9 @@ func advance(dt):
 func next_round():
 	if phase != RESULT or final_round():
 		return
-	if won or mode==MODE_DUEL:
+	if survival:
+		survival.advance(self)
+	elif won or mode==MODE_DUEL:
 		wave += 1
 	round_no += 1
 	remaining = rules.prepare
@@ -265,7 +286,7 @@ func advance_summoning(a):
 			for i in int(a.d.summonCount):
 				var id=a.d.summonPool[rng.randi_range(0,a.d.summonPool.size()-1)]
 				var unit=spawn(id,team(a),(a.pos+forward*0.7+lateral*(i*1.0-0.5)).clamp(FIELD_MIN,FIELD_MAX),false,false)
-				ability_visual("summon_undead",unit)
+				if unit!=null:ability_visual("summon_undead",unit)
 			a.summon_cool=float(a.d.summonCooldown)
 			mark(a,"Призвано: 2 скелета")
 		return true
@@ -311,7 +332,7 @@ func attack_damage(a,b,profile={}):
 	if "heavy_armor" in b.d.skills and a.d.range<=3:damage*=0.75
 	damage*=1-rules.enemyAbilities.ogre.resistance if b.d.id=="ogre" and b.buff>0 else 1.0
 	damage*=HumanRules.shield_factor(b) if a.d.range>3 else 1.0
-	return damage/(1+rules.armorFactor*armor)
+	return damage*(1.0-b.d.get("resist",0.0))/(1+rules.armorFactor*armor)
 
 func resolve_strike(a,b,profile={}):
 	var hit_landed=true
@@ -324,7 +345,9 @@ func resolve_strike(a,b,profile={}):
 	if hit_landed:
 		if a.d.range>3 and HumanRules.shield_factor(b)<1.0:
 			mark(b,"Щит −70%" if "pavise" in b.d.skills else "Щит −50%")
+		var before=maxf(0,b.hp)
 		deal_damage(a,b,attack_damage(a,b,profile),"ability" if profile.get("active",false) or profile.get("multiplier",1.0)>1.0 else "attack")
+		if survival:Survival.Monsters.on_hit(self,a,b,before-maxf(0,b.hp))
 		ElfRules.on_hit(self,a,b)
 		if "battle_hammer" in a.d.skills and abilities_ready() and rng.randf()<0.2:
 			apply_debuff(b,"stun",1.0)
@@ -410,8 +433,10 @@ func deal_damage(a,b,damage,kind="attack",source_side=-1):
 	if before>0 and b.hp<=0 and not b.bounty_paid:
 		b.bounty_paid=true
 		var side=team(a) if source_side<0 else source_side
-		if b.bounty_eligible and mode==MODE_PVE and side==0 and b.side==1 and team(b)!=side:
-			var amount=int(rules.killRewards.get(b.d.id,0))
+		var credited=side==0 and team(b)!=side
+		if survival and survival.bonus and b.d.id==survival.cfg.bonus.id:credited=true
+		if b.bounty_eligible and mode in [MODE_PVE,MODE_SURVIVAL] and b.side==1 and credited:
+			var amount=survival.bounty(self,b.d.id) if survival else int(rules.killRewards.get(b.d.id,0))
 			gold+=amount
 			kill_gold+=amount
 
@@ -434,6 +459,9 @@ func abilities_ready():
 
 func enemy_skills(a,b,dist):
 	if not abilities_ready():
+		return
+	if survival and a.d.has("cast"):
+		Survival.Monsters.cast(self,a,b,dist)
 		return
 	var id = a.d.id
 	if not rules.enemyAbilities.has(id) or a.ability > 0:
@@ -623,6 +651,7 @@ func step():
 	for a in actors:
 		a.previous_pos = a.pos
 	elapsed += STEP
+	if survival:survival.tick(self)
 	HumanRules.refresh_auras(self)
 	ElfRules.refresh_auras(self)
 	for a in actors.duplicate():
@@ -633,6 +662,7 @@ func step():
 			a[key] = maxf(0, a[key] - STEP)
 			if a[key] < 0.00001:
 				a[key] = 0.0
+		if survival:Survival.Monsters.tick(self,a)
 		HumanRules.tick(a,STEP)
 		ElfRules.tick(a,STEP)
 		if a.curse <= 0:
@@ -704,13 +734,16 @@ func step():
 	var hp = [0.0,0.0]
 	for a in actors:
 		hp[a.side] += maxf(a.hp,0)
-	if ((hp[0] <= 0 or hp[1] <= 0) and pending_hits.is_empty() and pending_spells.is_empty()):
+	var endless=survival!=null and survival.bonus
+	if (hp[0]<=0 or (hp[1]<=0 and not endless)) and pending_hits.is_empty() and pending_spells.is_empty():
 		won = hp[0] > 0 and hp[1] <= 0
 		if mode==MODE_DUEL:
 			drawn=hp[0]<=0 and hp[1]<=0
 			if drawn:draws+=1
 			else:score[0 if won else 1]+=1
-		if final_round():
+		if survival:
+			survival.finish(self)
+		elif final_round():
 			reward = int(rules.crystals) if won else 0
 		else:
 			reward = int(rules.win if won else rules.loss)+(10 if faction==0 else 0)

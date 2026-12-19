@@ -9,6 +9,8 @@ const LowpolyBuilder=preload("res://lowpoly.gd")
 var camera = Camera3D.new()
 var pieces = Node3D.new()
 var landscape = Node3D.new()
+var swamp:Node3D
+const SurvivalArt=preload("res://survival_art.gd")
 var mats = {}
 var tiles = []
 var models = []
@@ -89,7 +91,17 @@ func cone(parent,x,y,z,b,t,h,color,sides=7):
 	shape.top_radius = t
 	return mesh(parent,shape,Vector3(x,y,z),color)
 
+func set_location(game):
+	var wet=game.survival!=null and game.survival.location(game.wave).theme=="swamp"
+	if wet and swamp==null:
+		swamp=Node3D.new()
+		add_child(swamp)
+		SurvivalArt.build_swamp(swamp)
+	if swamp!=null:swamp.visible=wet
+	landscape.visible=not wet
+
 func clear():
+	if swamp!=null:swamp.visible=false
 	landscape.visible=true
 	showcase.clear()
 	follow_battle=false
@@ -184,6 +196,7 @@ func duel_preview(left,right):
 
 func deploy(game,selected):
 	clear()
+	set_location(game)
 	focus(Vector3(2,0,3.8),8.8,34)
 	for i in 40:
 		var p = game.cell_pos(i)
@@ -222,7 +235,10 @@ func update_fight(game):
 			focus(view_center,view_size,33)
 	while models.size() < game.actors.size():
 		var a = game.actors[models.size()]
-		models.append(figure(a.d.id,a.pos,a.side))
+		var model=figure(a.d.get("model",a.d.id),a.pos,a.side)
+		if a.d.has("model"):
+			SurvivalArt.monster_details(model,a.d.id)
+		models.append(model)
 		models[-1].rotation.y=PI if a.side==0 else 0.0
 	ability_fx.consume(game,models)
 	for event in game.visual_events:
