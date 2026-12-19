@@ -22,7 +22,8 @@ const STATES={
 var next_formation_check=0.0
 var formations=[Rect2(),Rect2()]
 
-static func normalize(value,unit):
+static func normalize(value,unit,manual=true):
+	if value=="hold" and not manual:return "direct"
 	if TACTICS.has(value) and (value!="kite" or unit.range>3):return value
 	return "direct"
 
@@ -165,3 +166,17 @@ static func kite(game,actor,reach,speed_step):
 	state.budget=budget-game.STEP
 	actor.move_state="retreat"
 	return true
+
+# Measure only eligible movement time. An effective firing position is progress.
+static func needs_offensive_fallback(game,a,distance,reach):
+	var state=a.maneuver
+	if state.get("failed",false) or (a.movementTactic=="kite" and state.get("budget",1.0)<=0):return true
+	if distance<=reach and not state.has("retreat_until"):
+		state.offense_gap=distance
+		state.offense_idle=0.0
+		return false
+	if distance<=state.get("offense_gap",INF)-0.35:
+		state.offense_gap=distance
+		state.offense_idle=0.0
+	state.offense_idle=state.get("offense_idle",0.0)+game.STEP
+	return state.offense_idle>=8.0

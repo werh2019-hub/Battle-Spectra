@@ -19,7 +19,7 @@ func battle():
 	return game
 
 func fight_actor(game,id,side,pos,tactic,priority="nearest"):
-	return game.spawn(id,side,pos,priority,true,tactic)
+	return game.spawn(id,side,pos,priority,true,tactic,true)
 
 func test_flank(side,tactic):
 	var game=battle()
@@ -79,7 +79,7 @@ func test_blocked():
 func test_hold():
 	var game=battle()
 	var a=fight_actor(game,"footman",0,Vector2(0,10),"hold","strongest")
-	var distant=fight_actor(game,"bear",1,Vector2(0,-10),"hold")
+	var distant=fight_actor(game,"paladin",1,Vector2(0,-10),"hold")
 	game.advance(8)
 	check(a.pos==Vector2(0,10) and distant.pos==Vector2(0,-10) and game.phase==Game.BATTLE,"mutual hold stays in battle without assigning a winner")
 	var close=fight_actor(game,"footman",1,Vector2(0,9),"hold")

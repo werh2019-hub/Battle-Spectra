@@ -3,6 +3,7 @@ extends RefCounted
 const FactionRules=preload("res://faction_rules.gd")
 const HumanRules=preload("res://human_rules.gd")
 const ElfRules=preload("res://elf_rules.gd")
+const FormationRules=preload("res://formation_rules.gd")
 const MovementRules=preload("res://movement_rules.gd")
 const BotArmy=preload("res://bot_army.gd")
 const Survival=preload("res://survival.gd")
@@ -24,6 +25,7 @@ const WAVE_FRONT = HALF_LENGTH - 7
 const COLS = [3,4,2,5,1,6,0,7]
 var rules = JSON.parse_string(FileAccess.get_file_as_string("res://Balance.json"))
 var db = {}
+var preparation_undo={}
 var movement=MovementRules.new()
 var faction: int
 var gold: int
@@ -100,6 +102,7 @@ func buy(cell, id):
 	if not d.shop or d.faction != faction or d.cost > gold:
 		return false
 	if not army_limit_available(id):return false
+	preparation_undo.clear()
 	board[cell] = {"id":id, "targetPriority":"nearest", "movementTactic":"direct"}
 	gold -= int(d.cost)
 	return true
@@ -111,6 +114,7 @@ func upgrade(cell, id):
 		return false
 	if not army_limit_available(id):return false
 	if db[id].cost > gold:return false
+	preparation_undo.clear()
 	var previous=board[cell].get("movementTactic","direct")
 	board[cell].id = id
 	board[cell].movementTactic=get_movement_tactic(board[cell])
@@ -128,19 +132,62 @@ func army_limit_available(id):
 		return false
 	return true
 
-func arrange():
-	if phase != PREP:
-		return
-	var team = board.filter(func(s): return s != null)
-	team.sort_custom(func(a,b):
-		var x = db[a.id]
-		var y = db[b.id]
-		if (x.range > 3) != (y.range > 3):
-			return x.range <= 3
-		return x.hp > y.hp)
-	board.fill(null)
-	for i in team.size():
-		board[(i / 8)*8 + COLS[i%8]] = team[i]
+func remember_preparation(relocates):
+	var orders=[]
+	for slot in board:
+		if slot!=null:
+			orders.append([slot,slot.get("targetPriority"),slot.get("movementTactic"),slot.get("weakest")])
+	preparation_undo={"cells":board.duplicate(),"orders":orders,"relocates":relocates}
+
+func undo_preparation():
+	if phase!=PREP or preparation_undo.is_empty():return false
+	if preparation_undo.relocates:board=preparation_undo.cells
+	for entry in preparation_undo.orders:
+		var slot=entry[0]
+		for i in range(1,4):
+			var key=["targetPriority","movementTactic","weakest"][i-1]
+			if entry[i]==null:slot.erase(key)
+			else:slot[key]=entry[i]
+	preparation_undo={}
+	return true
+
+func arrange(undoable=false):
+	if phase!=PREP or board.count(null)==board.size():return false
+	if undoable:remember_preparation(true)
+	FormationRules.arrange(self)
+	return true
+
+func auto_orders():
+	if phase!=PREP or board.count(null)==board.size():return false
+	remember_preparation(false)
+	FormationRules.orders(self)
+	return true
+
+func order_cells(cell,scope):
+	var cells=[]
+	if phase!=PREP or cell<0 or cell>=board.size() or board[cell]==null:return cells
+	for i in board.size():
+		if board[i]==null:continue
+		if i==cell or scope=="all" or (scope=="type" and board[i].id==board[cell].id):
+			cells.append(i)
+	return cells
+
+func apply_order(cell,scope,field,value):
+	var cells=order_cells(cell,scope)
+	var counts=Vector2i.ZERO
+	var compatible=[]
+	for i in cells:
+		var valid=(field=="targetPriority" and TARGET_PRIORITIES.has(value)) or (
+			field=="movementTactic" and MovementRules.normalize(value,db[board[i].id])==value)
+		if valid:compatible.append(i)
+		else:counts.y+=1
+	if compatible.is_empty():return counts
+	remember_preparation(false)
+	for i in compatible:
+		if field=="targetPriority":set_target_priority(i,value)
+		else:set_movement_tactic(i,value)
+		counts.x+=1
+	return counts
 
 static func cell_pos(i: int):
 	return Vector2((i%8 - 3.5)*1.25, 1 + (i/8)*1.25)
@@ -170,13 +217,14 @@ func spawn_slot(id,side,bounty_eligible):
 				return -2
 	return -1
 
-func spawn(id, side, pos, priority = "nearest",bounty_eligible=true,movement_tactic="direct"):
+func spawn(id, side, pos, priority = "nearest",bounty_eligible=true,movement_tactic="direct",manual_control=null):
 	var slot=spawn_slot(id,side,bounty_eligible)
 	if slot==-2:return null
 	var a = {"actor_id":actors.size(), "d":db[id], "side":side, "pos":pos, "previous_pos":pos, "hp":db[id].hp, "targetPriority":normalize_target_priority(priority),
 		"chill":0.0, "frost":0.0, "cast_left":0.0, "summon_cool":0.0, "daze":0.0, "charging":0, "charge_left":0.0, "charge_speed":0.0, "charge_target":-1, "charge_direction":Vector2.ZERO, "push_velocity":Vector2.ZERO, "cool":0.0, "hit":0.0, "split":false, "rage":0.0, "ability":0.0, "pulse":1.0,
 		"curse":0.0, "stacks":0, "fear":0.0, "shout":0.0, "control":0.0, "aim":null, "fx":"", "fx_time":0.0, "root":0.0, "stun":0.0, "poison":0.0, "poison_dps":0.0, "roots":0.0, "root_dps":0.0, "weaken":0.0, "buff":0.0, "bonus":0.0, "flight":0.0, "summoned":false, "revived":false}
-	a.movementTactic=MovementRules.normalize(movement_tactic,a.d)
+	a.ai_controlled=not (side==0 if manual_control==null else manual_control) or int(a.d.faction)==FactionRules.CREATURES
+	a.movementTactic=MovementRules.normalize(movement_tactic,a.d,not a.ai_controlled)
 	a.move_state=""
 	if a.movementTactic!="direct":a.maneuver={}
 	if a.d.has("maxMana"):a.mana=float(a.d.maxMana)
@@ -209,6 +257,7 @@ func start():
 		return
 	rng.seed = round_no * 713 + wave
 	phase = BATTLE
+	preparation_undo.clear()
 	actors.clear()
 	movement=MovementRules.new()
 	kill_gold=0
@@ -233,7 +282,9 @@ func start():
 		for i in 40:
 			if bot.board[i]:
 				var p=cell_pos(i)+DEPLOY_OFFSET
-				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),get_target_priority(bot.board[i]),true,bot.get_movement_tactic(bot.board[i]))
+				var slot=bot.board[i]
+				slot.movementTactic=MovementRules.normalize(slot.get("movementTactic","direct"),bot.db[slot.id],false)
+				spawn(slot.id,1,Vector2(p.x,-p.y),get_target_priority(slot),true,slot.movementTactic)
 	else:
 		var army = opposition()
 		for i in army.size():
@@ -292,10 +343,10 @@ func set_target_priority(cell,priority):
 func get_movement_tactic(slot):
 	return MovementRules.normalize(slot.get("movementTactic","direct"),db[slot.id])
 
-func set_movement_tactic(cell,tactic):
+func set_movement_tactic(cell,tactic,manual=true):
 	if phase!=PREP or cell<0 or cell>=board.size() or board[cell]==null:return false
 	var slot=board[cell]
-	if not MovementRules.TACTICS.has(tactic) or MovementRules.normalize(tactic,db[slot.id])!=tactic:return false
+	if not MovementRules.TACTICS.has(tactic) or MovementRules.normalize(tactic,db[slot.id],manual)!=tactic:return false
 	slot.movementTactic=tactic
 	return true
 
@@ -861,6 +912,9 @@ func step():
 		if advance_summoning(a):
 			continue
 		var tactic=a.movementTactic
+		if tactic=="hold" and a.ai_controlled:
+			a.movementTactic=MovementRules.normalize(tactic,a.d,false)
+			tactic=a.movementTactic
 		var b = target(a)
 		if not b:
 			if tactic.begins_with("flank") and not a.maneuver.get("done",false):
@@ -901,6 +955,9 @@ func step():
 		if b.hp<=0 or team(a)==team(b):continue
 		dist=a.pos.distance_to(b.pos)
 		var can_move=a.root<=0 and a.daze<=0
+		if a.ai_controlled and tactic!="direct" and can_move and MovementRules.needs_offensive_fallback(self,a,dist,reach):
+			a.movementTactic="direct"
+			tactic="direct"
 		if tactic.begins_with("flank") and can_move and movement.flank(self,a,b,speed_step):
 			continue
 		if tactic=="kite":

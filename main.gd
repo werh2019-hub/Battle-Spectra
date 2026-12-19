@@ -54,6 +54,9 @@ var lab_saved_game
 var lab_left="bones"
 var lab_right="boar"
 var lab_filters=[0,0]
+var order_scope="one"
+var order_field="targetPriority"
+var order_value=""
 var lab_movement=["direct","direct"]
 var lab_paused=false
 var lab_speed=0.75
@@ -517,6 +520,8 @@ func show_bot_army():
 	button("К расстановке",266,564,740,58,setup,true,22)
 
 func setup():
+	order_scope="one"
+	order_value=""
 	selected = -1
 	item = ""
 	draw_board()
@@ -581,8 +586,12 @@ func draw_board(note=""):
 			shop_button.expand_icon=true
 			shop_button.add_theme_constant_override("icon_max_width",38 if shop_units.size()>3 else 48)
 		x+=button_width+8
-	button("Авторасстановка",795,638,232,64,auto_place,false,20)
-	button("Начать бой",1042,638,214,64,start_battle,true,22)
+	button("Авторасстановка",778,638,140,64,auto_place,false,14)
+	button("Автоприказы",924,638,108,64,auto_orders,false,14)
+	var undo=button("Отмена",1038,638,78,64,undo_orders,false,14)
+	undo.disabled=game.preparation_undo.is_empty()
+	undo.tooltip_text="Отмена доступна до ручного изменения армии или начала боя."
+	button("Начать бой",1122,638,134,64,start_battle,true,17)
 	update_clock()
 
 func scroll_text(text,x,y,w,h):
@@ -696,11 +705,11 @@ func card():
 	caption(d.name,915,110,330,48,25,GOLD,1,serif)
 	button("Карточка воина",920,160,320,34,unit_sheet.bind(d.id),false,17)
 	var info = "HP: %s   Защита: %s\nУрон: %s (%s)\nАтак/с: %s\nСкорость: %s м/с; дальность: %s м\n\n%s" % [d.hp,d.armor,d.damage,"магический" if d.get("magic",false) else "физический",d.rate,d.speed,d.range,unit_ability_card(d)]
-	var body_height = 153 if selected>=0 and d.next.is_empty() else (88 if selected>=0 else 146)
+	var body_height = 138 if selected>=0 and d.next.is_empty() else (69 if selected>=0 else 146)
 	scroll_text(info,920,204,320,body_height)
 	caption("Характеристики и способности ↕",920,204+body_height,320,17,13,DIM)
 	if selected >= 0:
-		var y=382 if d.next.is_empty() else 314
+		var y=362 if d.next.is_empty() else 286
 		caption("Тактика",920,y,320,18,16,GOLD)
 		caption("Цель",920,y+21,103,44,16,TEXT)
 		caption("Передвижение",920,y+67,115,44,14,TEXT)
@@ -709,11 +718,27 @@ func card():
 		priority_menu.item_selected.connect(set_selected_priority.bind(selected,slot,priorities))
 		var movement=game.get_movement_tactic(slot)
 		var movement_menu=movement_options(d,movement,1035,y+67,205)
-		var description=caption(Game.MovementRules.DESCRIPTIONS[movement],920,y+113,320,19,13,DIM)
+		var description=caption(Game.MovementRules.DESCRIPTIONS[movement],920,y+156,320,19,13,DIM)
 		movement_menu.item_selected.connect(set_selected_movement.bind(selected,slot,description))
+		var scopes={"one":"Одному","type":"Типу","all":"Всем"}
+		var scope_menu=tactic_options("OrderScope",scopes,order_scope,920,y+112,98)
+		scope_menu.item_selected.connect(change_order_scope.bind(scopes.keys()))
+		var count=game.order_cells(selected,order_scope).size()
+		var apply=button("Применить %s · %d" % ["цель" if order_field=="targetPriority" else "ход",count],1023,y+112,217,44,apply_bulk_order,false,15)
+		apply.name="ApplyOrders"
+		apply.disabled=order_scope=="one"
+		if order_scope!="one":
+			movement_menu.set_item_disabled(4,false)
+			movement_menu.allow_reselect=true
+			priority_menu.allow_reselect=true
+			if not order_value.is_empty():
+				if order_field=="targetPriority":priority_menu.select(priorities.find(order_value))
+				else:movement_menu.select(Game.MovementRules.TACTICS.keys().find(order_value))
+			description.text="Выберите цель или передвижение для группы."
+
 		for i in d.next.size():
 			var u=game.db[d.next[i]]
-			button("%s    %d" % [u.name,u.cost],920,448+i*43,320,40,improve.bind(u.id),true,17)
+			button("%s    %d" % [u.name,u.cost],920,468+i*35,320,34,improve.bind(u.id),true,17)
 	else:
 		caption("Выбери свободную клетку",920,377,320,60,19,GOLD,1)
 
@@ -729,6 +754,8 @@ func cell_clicked(i):
 	if game.phase != Game.PREP:
 		return
 	if game.board[i]:
+		order_scope="one"
+		order_value=""
 		selected = i
 		item = ""
 		draw_board("Для перемещения нажми на свободную клетку")
@@ -738,6 +765,7 @@ func cell_clicked(i):
 			item = ""
 			draw_board()
 	elif selected >= 0:
+		game.preparation_undo.clear()
 		game.board[i] = game.board[selected]
 		game.board[selected] = null
 		selected = i
@@ -768,20 +796,56 @@ func movement_options(d,value,x,y,width):
 	option.set_item_disabled(tactics.keys().find("kite"),d.range<=3)
 	return option
 
+func change_order_scope(index,scopes):
+	order_scope=scopes[index]
+	order_field="targetPriority"
+	order_value=""
+	draw_board()
+
 func set_selected_movement(index,cell,slot,description):
 	if page!="setup" or selected!=cell or not is_same(game.board[cell],slot):return
 	var tactic=Game.MovementRules.TACTICS.keys()[index]
-	if game.set_movement_tactic(cell,tactic):
-		description.text=Game.MovementRules.DESCRIPTIONS[tactic]
-		world.show_order(game.cell_pos(cell),tactic)
+	if order_scope!="one":
+		order_field="movementTactic"
+		order_value=tactic
+		draw_board()
+	elif game.set_movement_tactic(cell,tactic):
+		game.preparation_undo.clear()
+		draw_board(Game.MovementRules.DESCRIPTIONS[tactic])
 
 func set_selected_priority(index,cell,slot,priorities):
-	if page=="setup" and selected==cell and is_same(game.board[cell],slot):
-		game.set_target_priority(cell,priorities[index])
+	if page!="setup" or selected!=cell or not is_same(game.board[cell],slot):return
+	if order_scope!="one":
+		order_field="targetPriority"
+		order_value=priorities[index]
+		draw_board()
+	elif game.set_target_priority(cell,priorities[index]):
+		game.preparation_undo.clear()
+		draw_board()
+
+func apply_bulk_order():
+	if selected<0 or order_scope=="one":return
+	var value=order_value
+	if value.is_empty():value=game.get_target_priority(game.board[selected])
+	var counts=game.apply_order(selected,order_scope,order_field,value)
+	draw_board("Получили приказ: %d · Исключено: %d" % [counts.x,counts.y])
 
 func auto_place():
-	game.arrange()
-	setup()
+	if game.arrange(true):
+		selected=-1
+		item=""
+		draw_board("Армия расставлена. Можно отменить.")
+
+func auto_orders():
+	if game.auto_orders():
+		order_value=""
+		draw_board("Приказы назначены. Можно отменить.")
+
+func undo_orders():
+	if game.undo_preparation():
+		selected=-1
+		item=""
+		draw_board("Последнее действие отменено.")
 
 func start_battle():
 	if game.board.count(null) == 40:
@@ -1256,9 +1320,11 @@ func lab_picker():
 	caption("VS",602,262,76,50,27,GOLD,1,bold)
 	for side in 2:
 		var d=game.db[lab_left if side==0 else lab_right]
-		var tactic=Game.MovementRules.normalize(lab_movement[side],d)
+		var manual=side==0 and int(d.faction)!=FactionRules.CREATURES
+		var tactic=Game.MovementRules.normalize(lab_movement[side],d,manual)
 		var option=movement_options(d,tactic,330+side*326,370,294)
 		option.name="LabMovement%d" % side
+		option.set_item_disabled(3,not manual)
 		option.item_selected.connect(set_lab_movement.bind(side))
 	lab_details(lab_left,330)
 	lab_details(lab_right,656)
@@ -1268,7 +1334,7 @@ func lab_picker():
 func set_lab_movement(index,side):
 	if page!="lab_picker":return
 	var id=lab_left if side==0 else lab_right
-	lab_movement[side]=Game.MovementRules.normalize(Game.MovementRules.TACTICS.keys()[index],game.db[id])
+	lab_movement[side]=Game.MovementRules.normalize(Game.MovementRules.TACTICS.keys()[index],game.db[id],side==0 and int(game.db[id].faction)!=FactionRules.CREATURES)
 
 func start_lab():
 	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
