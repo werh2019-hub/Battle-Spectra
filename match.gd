@@ -10,8 +10,12 @@ const PREP = 0
 const BATTLE = 1
 const RESULT = 2
 const STEP = 0.05
-const FIELD_MIN = Vector2(-5,-14)
-const FIELD_MAX = Vector2(5,14)
+const HALF_LENGTH = 28
+const FIELD_MIN = Vector2(-5,-HALF_LENGTH)
+const FIELD_MAX = Vector2(5,HALF_LENGTH)
+# Keep rear ranks 4 m inside the boundary. Placement coordinates stay unchanged.
+const DEPLOY_OFFSET = Vector2(0, HALF_LENGTH - 4 - 6)
+const WAVE_FRONT = HALF_LENGTH - 7
 const COLS = [3,4,2,5,1,6,0,7]
 var rules = JSON.parse_string(FileAccess.get_file_as_string("res://Balance.json"))
 var db = {}
@@ -183,17 +187,17 @@ func start():
 	drawn=false
 	for i in 40:
 		if board[i]:
-			spawn(board[i].id,0,cell_pos(i)+Vector2(0,4),board[i].weakest)
+			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,board[i].weakest)
 	if mode==MODE_DUEL:
 		for i in 40:
 			if bot.board[i]:
-				var p=cell_pos(i)+Vector2(0,4)
+				var p=cell_pos(i)+DEPLOY_OFFSET
 				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),bot.board[i].weakest)
 	else:
 		var army = opposition()
 		for i in army.size():
 			var count = mini(8, army.size() - (i/8)*8)
-			spawn(army[i],1,Vector2((i%8 - (count-1)*0.5)*1.2,-7 - (i/8)*1.3))
+			spawn(army[i],1,Vector2((i%8 - (count-1)*0.5)*1.2,-WAVE_FRONT - (i/8)*1.3))
 
 func advance(dt):
 	if phase == PREP:

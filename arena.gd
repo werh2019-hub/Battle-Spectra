@@ -37,7 +37,7 @@ func _ready():
 	light.light_energy = 0.84
 	light.shadow_opacity=0.62
 	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 65.0
+	light.directional_shadow_max_distance = 72.0
 	light.shadow_bias = 0.01
 	light.shadow_normal_bias=1.0
 	light.directional_shadow_blend_splits=true
@@ -61,7 +61,7 @@ func _ready():
 func focus(center:Vector3, height:float, angle:float):
 	camera.size = height
 	camera.rotation_degrees = Vector3(-angle,0,0)
-	camera.position = center + camera.basis.z*26
+	camera.position = center + camera.basis.z*(42 if follow_battle else 26)
 
 func mesh(parent, shape, at, color):
 	var obj = MeshInstance3D.new()
@@ -211,7 +211,16 @@ func update_fight(game):
 			high=high.max(a.pos)
 	if low.x<INF:
 		target_center=Vector3(clampf((low.x+high.x)*0.5,-1.5,1.5),0.9,(low.y+high.y)*0.5)
-		target_size=clampf(maxf((high.x-low.x)/camera.get_viewport().get_visible_rect().size.aspect()+2.8,(high.y-low.y)*sin(deg_to_rad(33))+4.5),10.0,20.0)
+		# Leave room for the top bar and combat log while the lines approach.
+		var depth=(high.y-low.y)*sin(deg_to_rad(33))
+		var width=(high.x-low.x)/camera.get_viewport().get_visible_rect().size.aspect()
+		target_size=maxf(10.0,maxf(width+2.8,(depth+3.4)/0.68))
+		# Center the formation in the visible area between y=84 and y=590.
+		target_center.z+=target_size*(23.0/720.0)/sin(deg_to_rad(33))
+		if models.is_empty() and follow_battle:
+			view_size=target_size
+			view_center=target_center
+			focus(view_center,view_size,33)
 	while models.size() < game.actors.size():
 		var a = game.actors[models.size()]
 		models.append(figure(a.d.id,a.pos,a.side))

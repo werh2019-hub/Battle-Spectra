@@ -1,12 +1,18 @@
 extends RefCounted
+const HALF=preload("res://match.gd").HALF_LENGTH
 const Builder=preload("res://lowpoly.gd")
 
 static func terrain(parent):
 	var b=Builder.new()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=5623
-	for z in range(-27,28):
-		for x in range(-19,20):
+	# Outer tiles cover the wide opening view without a dense off-field mesh.
+	for z in range(-64,64,8):
+		for x in range(-72,72,8):
+			if abs(x+4)<16 and abs(z+4)<40:continue
+			b.quad(Vector3(x,0,z),Vector3(x,0,z+8),Vector3(x+8,0,z+8),Vector3(x+8,0,z),"607943")
+	for z in range(-40,40):
+		for x in range(-16,16):
 			var a=Vector3(x,0,z)
 			var c=Vector3(x+1,0,z+1)
 			for triangle in [[a,c,Vector3(x+1,0,z)],[a,Vector3(x,0,z+1),c]]:
@@ -25,8 +31,8 @@ static func build(parent):
 	rng.seed=8323
 	for i in 190:
 		var x=rng.randf_range(-17,17)
-		var z=rng.randf_range(-24,22)
-		if (absf(x)<7 and absf(z)<17) or (z>12 and absf(x)<11):
+		var z=rng.randf_range(-HALF-9,HALF+9)
+		if (absf(x)<7 and absf(z)<HALF+3) or (z>12 and absf(x)<11):
 			continue
 		var h=rng.randf_range(1.7,3.8)
 		b.tube(Vector3(x,0,z),Vector3(x,h*0.8,z),0.12,0.07,"72563b")
@@ -38,23 +44,23 @@ static func build(parent):
 				var y=h*0.3+n*h*0.22
 				b.tube(Vector3(x,y,z),Vector3(x,y+h*0.65,z),h*(0.34-n*0.07),0.02,["315c45","42714b","577c4b"][n],7)
 	for side in [-1,1]:
-		for i in 36:
-			var z=-14.0+i*0.8
+		for i in roundi(2.0*HALF/0.8):
+			var z=-HALF+i*0.8
 			var x=side*(4.95+sin(z*0.6)*0.20)
 			var next_x=side*(4.95+sin((z+0.8)*0.6)*0.20)
 			b.quad(Vector3(x-0.31,0.008,z),Vector3(next_x-0.31,0.008,z+0.8),Vector3(next_x+0.31,0.008,z+0.8),Vector3(x+0.31,0.008,z),"91865e")
 	# Rock clusters and grass leave the playable rectangle unobstructed.
 	for i in 100:
 		var x=rng.randf_range(-10,10)
-		var z=rng.randf_range(-17,17)
-		if (absf(x)<5.4 and z>-14 and z<14) or (z>12 and absf(x)<10):
+		var z=rng.randf_range(-HALF-3,HALF+3)
+		if (absf(x)<5.4 and absf(z)<HALF) or (z>12 and absf(x)<10):
 			continue
 		var size=rng.randf_range(0.16,0.65)
 		b.oval(Vector3(x,size*0.20,z),Vector3(size,size*0.65,size*0.8),["7e847c","929080","68766d"][i%3],6,2)
 	for i in 320:
 		var x=rng.randf_range(-10,10)
-		var z=rng.randf_range(-17,17)
-		if absf(x)<5.0 and z>-14 and z<14:
+		var z=rng.randf_range(-HALF-3,HALF+3)
+		if absf(x)<5.0 and absf(z)<HALF:
 			continue
 		var h=rng.randf_range(0.12,0.3)
 		var color=["809348","a0a657","6c8c42"][i%3]
@@ -62,16 +68,16 @@ static func build(parent):
 		b.tri(Vector3(x,0.01,z-0.09),Vector3(x,h*0.8,z+0.04),Vector3(x,0.01,z+0.10),color)
 	for side in [-1,1]:
 		var x=side*6.2
-		for z in range(-14,14,2):
+		for z in range(-HALF,HALF,2):
 			b.tube(Vector3(x,0,z),Vector3(x,0.65,z),0.07,0.06,"705137")
 			for y in [0.27,0.55]:
 				b.tube(Vector3(x,y,z),Vector3(x,y,z+1.9),0.05,0.05,"97704b")
-		for z in [-10.3,-2.0,6.3,12.6]:
+		for z in [-26,-18,-10,-2,6,14,22,26]:
 			b.tube(Vector3(x-0.3*side,0,z),Vector3(x-0.3*side,1.05,z),0.07,0.08,"654b34")
 			b.tube(Vector3(x-0.3*side,0.98,z),Vector3(x-0.3*side,1.18,z),0.13,0.18,"4e4540")
 			b.tube(Vector3(x-0.3*side,1.15,z),Vector3(x-0.3*side,1.55,z),0.14,0,"e8a345",6)
 			b.tube(Vector3(x-0.3*side,1.17,z),Vector3(x-0.3*side,1.46,z),0.08,0,"f4db88",5)
-		for z in [-12.7,12.7]:
+		for z in [-HALF+1.3,HALF-1.3]:
 			b.tube(Vector3(x+0.15*side,0,z),Vector3(x+0.15*side,2.1,z),0.035,0.035,"8e7044")
 			b.box(Vector3(x+0.15*side,1.92,z),Vector3(0.9,0.055,0.055),"d4ad62")
 			b.box(Vector3(x+0.15*side,1.4,z),Vector3(0.74,0.9,0.04),"384b80" if z>0 else "914e42")
@@ -86,7 +92,7 @@ static func build(parent):
 	# Fine ground detail stays below the feet and uses the scenery batch.
 	for i in 700:
 		var x=rng.randf_range(-5.3,5.3)
-		var z=rng.randf_range(-14,14)
+		var z=rng.randf_range(-HALF,HALF)
 		if absf(x+sin(z*0.34)*0.7)<0.6 and i%3!=0:
 			var dirt=["86764f","96835b","786b49"][i%3]
 			b.tri(Vector3(x-0.09,0.011,z-0.08),Vector3(x+0.12,0.011,z),Vector3(x-0.02,0.011,z+0.11),dirt)
@@ -101,14 +107,14 @@ static func build(parent):
 	# End lines and stone posts frame the two camps.
 	for side in [-1,1]:
 		for i in 11:
-			var at=Vector3((i-5)*1.03,0.045,side*13.8)
+			var at=Vector3((i-5)*1.03,0.045,side*(HALF-0.2))
 			b.oval(at,Vector3(0.28,0.07,0.19),"787e70",6,2)
 		for x in [-5.7,5.7]:
-			b.box(Vector3(x,0.35,side*13.8),Vector3(0.46,0.7,0.46),"747b73")
-			b.box(Vector3(x,0.74,side*13.8),Vector3(0.6,0.12,0.6),"a3a18a")
+			b.box(Vector3(x,0.35,side*(HALF-0.2)),Vector3(0.46,0.7,0.46),"747b73")
+			b.box(Vector3(x,0.74,side*(HALF-0.2)),Vector3(0.6,0.12,0.6),"a3a18a")
 	# Weathered stone gates beyond the battle bounds.
 	for end in [-1,1]:
-		var z=end*16.1
+		var z=end*(HALF+2.1)
 		for side in [-1,1]:
 			var x=side*2.35
 			b.bevel(Vector3(x,0.16,z),Vector3(1.0,0.32,1.0),"6c776e",0.15)
