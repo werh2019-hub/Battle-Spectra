@@ -1,0 +1,12 @@
+Music: Kevin MacLeod (incompetech.com)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+License terms: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+Author licensing statement: https://incompetech.com/agent-section/
+
+All 30 cues use the author's free Creative Commons offer. Commercial use,
+redistribution and adaptations are permitted under its terms. Keep the track
+names, author, source links, license notice, and descriptions of modifications.
+CREDITS.txt is displayed in About > Music and licenses, offline.
+library.json and credits.json preserve source URLs, ISRC, hashes and edits.
+This music license does not apply to unrelated game code or 3D assets.

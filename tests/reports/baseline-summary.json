@@ -1,0 +1,211 @@
+{
+  "matches": 100,
+  "rounds": 1100,
+  "timeouts": 0,
+  "pve": [
+    {
+      "faction": "Люди",
+      "matches": 5,
+      "rounds": 55,
+      "wins": 25,
+      "finalWins": 0,
+      "timeout": 0,
+      "dragonWins": 0,
+      "avgWave": 6,
+      "avgGold": 0,
+      "avgSeconds": 13.431818181818182
+    },
+    {
+      "faction": "Орки",
+      "matches": 5,
+      "rounds": 55,
+      "wins": 25,
+      "finalWins": 0,
+      "timeout": 0,
+      "dragonWins": 0,
+      "avgWave": 6,
+      "avgGold": 0,
+      "avgSeconds": 13.81363636363636
+    },
+    {
+      "faction": "Нежить",
+      "matches": 5,
+      "rounds": 55,
+      "wins": 28,
+      "finalWins": 1,
+      "timeout": 0,
+      "dragonWins": 0,
+      "avgWave": 6.4,
+      "avgGold": 0,
+      "avgSeconds": 12.887272727272732
+    },
+    {
+      "faction": "Эльфы",
+      "matches": 5,
+      "rounds": 55,
+      "wins": 29,
+      "finalWins": 0,
+      "timeout": 0,
+      "dragonWins": 0,
+      "avgWave": 6.8,
+      "avgGold": 0,
+      "avgSeconds": 11.293636363636367
+    }
+  ],
+  "pvp": [
+    {
+      "faction": "Люди",
+      "rounds": 330,
+      "wins": 207,
+      "pct": 62.72727272727273,
+      "finalWins": 16,
+      "finalCount": 30
+    },
+    {
+      "faction": "Орки",
+      "rounds": 330,
+      "wins": 26,
+      "pct": 7.878787878787879,
+      "finalWins": 0,
+      "finalCount": 30
+    },
+    {
+      "faction": "Нежить",
+      "rounds": 330,
+      "wins": 160,
+      "pct": 48.484848484848484,
+      "finalWins": 19,
+      "finalCount": 30
+    },
+    {
+      "faction": "Эльфы",
+      "rounds": 330,
+      "wins": 264,
+      "pct": 80,
+      "finalWins": 25,
+      "finalCount": 30
+    }
+  ],
+  "matrix": [
+    [
+      {
+        "win": 26,
+        "loss": 28,
+        "draw": 1,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 55,
+        "loss": 0,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 47,
+        "loss": 8,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 3,
+        "loss": 51,
+        "draw": 1,
+        "timeout": 0,
+        "n": 55
+      }
+    ],
+    [
+      {
+        "win": 0,
+        "loss": 55,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 0,
+        "loss": 55,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 7,
+        "loss": 48,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 2,
+        "loss": 53,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      }
+    ],
+    [
+      {
+        "win": 22,
+        "loss": 32,
+        "draw": 1,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 43,
+        "loss": 12,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 25,
+        "loss": 29,
+        "draw": 1,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 18,
+        "loss": 37,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      }
+    ],
+    [
+      {
+        "win": 39,
+        "loss": 15,
+        "draw": 1,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 50,
+        "loss": 5,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 34,
+        "loss": 21,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      },
+      {
+        "win": 6,
+        "loss": 49,
+        "draw": 0,
+        "timeout": 0,
+        "n": 55
+      }
+    ]
+  ]
+}

@@ -1,0 +1,15 @@
+.godot/
+export_credentials.cfg
+.local-profile.cfg
+*.log
+
+.env*
+*.pem
+*.key
+*.pfx
+*.keystore
+*.jks
+*.p12
+*.tmp
+builds/
+

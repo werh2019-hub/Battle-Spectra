@@ -1,0 +1,215 @@
+Battle Spectra — 30 музыкальных тем
+Kevin MacLeod (incompetech.com) · CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Коммерческое использование и распространение разрешены с указанием авторства.
+Редактура Battle Spectra: формат OGG, выравнивание громкости; три коротких фрагмента описаны отдельно.
+
+Расстановка — Lord of the Land
+"Lord of the Land" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400022
+Изменения: Original OGG preserved byte-for-byte; playback-only loudness compensation and Music bus peak limiter. No content cuts or replacement.
+
+Обычный PvE — Crusade
+"Crusade" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100884
+Изменения: Original OGG preserved byte-for-byte; playback-only loudness compensation and Music bus peak limiter. No content cuts or replacement.
+
+Главное меню — Our Story Begins
+"Our Story Begins" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100856
+Изменения: Original OGG preserved byte-for-byte; playback-only loudness compensation and Music bus peak limiter. No content cuts or replacement.
+
+Главное меню — Heroic Age
+"Heroic Age" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100848
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Главное меню — Rynos Theme
+"Rynos Theme" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600016
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Главное меню — Call to Adventure
+"Call to Adventure" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300022
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Расстановка — Suonatore di Liuto
+"Suonatore di Liuto" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Расстановка — Teller of the Tales
+"Teller of the Tales" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Расстановка — Village Consort
+"Village Consort" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700007
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Расстановка — Folk Round
+"Folk Round" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100357
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Расстановка — The Pyre
+"The Pyre" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100846
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Обычный PvE — Full On
+"Full On" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300005
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Обычный PvE — The Descent
+"The Descent" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200094
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Обычный PvE — Clenched Teeth
+"Clenched Teeth" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100705
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Обычный PvE — Five Armies
+"Five Armies" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100875
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Обычный PvE — Movement Proposition
+"Movement Proposition" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100778
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Боссы — Volatile Reaction
+"Volatile Reaction" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400039
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Боссы — Death and Axes
+"Death and Axes" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700049
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Боссы — Clash Defiant
+"Clash Defiant" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600003
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Финал / PvP — All This
+"All This" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300001
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Финал / PvP — Noble Race
+"Noble Race" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100888
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Финал / PvP — Mighty and Meek
+"Mighty and Meek" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100500
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Победа — Discovery Hit
+"Discovery Hit" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300023
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Победа — Longing and Concern
+"Longing and Concern" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100511
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP. Victory fanfare excerpt 01:03–01:14.
+
+Поражение — Death of Kings
+"Death of Kings" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100876
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP. Defeat cue excerpt 128–140 seconds.
+
+Поражение — For the Fallen
+"For the Fallen" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100704
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP. Defeat cue excerpt 0–12 seconds.
+
+Люди — At Launch
+"At Launch" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100539
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Орки — Strength of the Titans
+"Strength of the Titans" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900052
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Нежить — Final Count
+"Final Count" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100657
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.
+
+Эльфы (подготовлено) — Skye Cuillin
+"Skye Cuillin" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100346
+Изменения: Transcoded to OGG Vorbis, 112 kbit/s stereo, 44.1 kHz; EBU R128 loudness normalization to -18 LUFS, -3.5 dBTP.

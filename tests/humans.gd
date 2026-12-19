@@ -1,0 +1,63 @@
+extends "res://tests/faction_scene.gd"
+
+func run():
+	var game=load("res://match.gd").new(0)
+	assert(game.buy(0,"farmer"))
+	var gold=game.gold
+	assert(game.upgrade(0,"footman"))
+	assert(game.gold==gold-25 and game.board[0].id=="footman")
+	assert(not game.db.has("recruit"))
+	var footman=game.spawn("footman",0,Vector2.ZERO)
+	assert(footman.d.hp==15 and footman.d.damage==4 and footman.d.armor==3)
+	assert(footman.d.rate==1 and footman.d.speed==1 and footman.d.range==1)
+	var archer=game.spawn("archer",1,Vector2(0,5))
+	var mage=game.spawn("mage",1,Vector2(0,5))
+	var melee=game.spawn("farmer",1,Vector2(0,1))
+	var plain=footman.duplicate(true)
+	plain.d.skills=[]
+	assert(is_equal_approx(game.attack_damage(archer,footman),game.attack_damage(archer,plain)*0.5))
+	assert(is_equal_approx(game.attack_damage(mage,footman),game.attack_damage(mage,plain)*0.5))
+	assert(is_equal_approx(game.attack_damage(melee,footman),game.attack_damage(melee,plain)))
+	app=load("res://Main.tscn").instantiate()
+	root.add_child(app)
+	app.set_process(false)
+	assert(app.buttons.any(func(b):return b.text=="Играть"))
+	app.play_modes()
+	assert(app.buttons.any(func(b):return b.text=="Тренировка с ИИ"))
+	assert(app.buttons.any(func(b):return b.text.contains("Сетевая битва") and b.disabled))
+	app.profile()
+	app.choose()
+	assert(app.buttons.any(func(b):return b.text=="Люди"))
+	assert(app.ability_text("footman").contains("50%"))
+	var model=app.world.figure("footman",Vector2.ZERO)
+	assert(model.get_meta("visual_style")=="low_poly")
+	assert(model.has_node("Body/LeftArm/Hand") and model.has_node("Body/RightArm/Hand/WeaponArm"))
+	for i in 30:model.animate_motion(0.02,0.05)
+	model.play_attack("slash")
+	for i in 15:model.animate_motion(0,0.05)
+	model.queue_free()
+	if DisplayServer.get_name()!="headless":
+		await portrait("footman")
+		# Load directly for this first render, before the editor imports the PNG.
+		app.portrait_cache["footman"]=ImageTexture.create_from_image(Image.load_from_file("res://art3d/footman.png"))
+		app.menu()
+		await shot("human-main-menu")
+		app.unit_sheet("footman",0)
+		await shot("human-footman-card")
+		app.roster(0)
+		await shot("human-tree")
+		app.begin(0)
+		assert(app.game.buy(0,"farmer"))
+		assert(app.game.upgrade(0,"footman"))
+		app.game.start()
+		app.show_fight()
+		for i in 100:
+			app.game.advance(0.05)
+			app.draw_fight()
+			await process_frame
+		await shot("human-battle")
+	print("HUMANS: upgrade, stats, physical/magic shield, melee, Low Poly, walk and attack OK")
+	app.queue_free()
+	await process_frame
+	await process_frame
+	quit()

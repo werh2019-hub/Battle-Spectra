@@ -1,0 +1,1238 @@
+{
+  "rounds": 10,
+  "killRewards": {"slime":1,"boar":2,"wolf":2,"spider":2,"bear":8,"wood":3,"undead":3,"ogre":4,"harpy":3,"dragon":10,"tiny":0,"pup":0,"cub":0},
+  "prepare": 90,
+  "start": 60,
+  "win": 30,
+  "loss": 20,
+  "crystals": 10,
+  "armorFactor": 0.12,
+  "screamCooldown": 18,
+  "stackCurse": false,
+  "discord": "",
+  "arena": "Лесная поляна",
+  "finalArmy": [
+    "plague",
+    "plague",
+    "zombie",
+    "banshee",
+    "soul",
+    "archer",
+    "archer",
+    "mage",
+    "mage",
+    "mage"
+  ],
+  "waves": [
+    {
+      "id": "slime",
+      "count": 3
+    },
+    {
+      "id": "boar",
+      "count": 3
+    },
+    {
+      "id": "wolf",
+      "count": 4
+    },
+    {
+      "id": "spider",
+      "count": 7
+    },
+    {
+      "id": "bear",
+      "count": 1
+    },
+    {
+      "id": "wood",
+      "count": 8
+    },
+    {
+      "id": "undead",
+      "count": 10
+    },
+    {
+      "id": "ogre",
+      "count": 7
+    },
+    {
+      "id": "harpy",
+      "count": 13
+    },
+    {
+      "id": "dragon",
+      "count": 1
+    }
+  ],
+  "units": [
+    {
+      "id": "farmer",
+      "name": "Крестьянин",
+      "hp": 8,
+      "damage": 2,
+      "armor": 1,
+      "rate": 1,
+      "speed": 1,
+      "range": 1.5,
+      "cost": 10,
+      "faction": 0,
+      "shop": true,
+      "magic": false,
+      "skills": [],
+      "next": [
+        "footman",
+        "spearman"
+      ],
+      "description": "Держит переднюю линию."
+    },
+    {
+      "id": "orc",
+      "name": "Орк-раб",
+      "hp": 15,
+      "damage": 3,
+      "armor": 2,
+      "rate": 0.8,
+      "speed": 0.9,
+      "range": 1,
+      "cost": 15,
+      "faction": 1,
+      "shop": true,
+      "magic": false,
+      "skills": [
+        "rage"
+      ],
+      "next": [],
+      "description": "Жертвует здоровьем ради урона."
+    },
+    {
+      "id": "bones",
+      "name": "Скелет",
+      "hp": 5,
+      "damage": 1.5,
+      "armor": 0,
+      "rate": 1,
+      "speed": 1,
+      "range": 1,
+      "cost": 5,
+      "faction": 2,
+      "shop": true,
+      "magic": false,
+      "skills": [],
+      "next": [
+        "archer",
+        "mage",
+        "warrior"
+      ],
+      "description": "Оживший скелет, вооружённый ножом."
+    },
+    {
+      "id": "warrior",
+      "name": "Скелет-воин",
+      "hp": 10,
+      "damage": 4,
+      "armor": 3,
+      "rate": 1,
+      "speed": 1,
+      "range": 1,
+      "cost": 25,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "shield"
+      ],
+      "next": [],
+      "description": "Скелет, облачённый в доспехи и вооружённый мечом. Более живуч и устойчив в бою, чем обычные скелеты."
+    },
+    {
+      "id": "zombie",
+      "name": "Зомби",
+      "hp": 30,
+      "damage": 1,
+      "armor": 1,
+      "rate": 0.8,
+      "speed": 0.6,
+      "range": 0.5,
+      "cost": 20,
+      "faction": 2,
+      "shop": true,
+      "magic": false,
+      "skills": [],
+      "next": [
+        "plague"
+      ],
+      "description": "Разложившийся труп, движимый лишь инстинктом убийства."
+    },
+    {
+      "id": "plague",
+      "name": "Чумной зомби",
+      "hp": 40,
+      "damage": 2,
+      "armor": 2,
+      "rate": 0.8,
+      "speed": 0.6,
+      "range": 0.5,
+      "cost": 30,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "plague"
+      ],
+      "next": [],
+      "description": "Разносчик смертоносной чумы, уничтожающий противников одним своим присутствием.",
+      "auraRadius": 3,
+      "auraDamage": 0.7
+    },
+    {
+      "id": "ghost",
+      "name": "Призрак",
+      "hp": 10,
+      "damage": 3,
+      "armor": 0,
+      "rate": 1,
+      "speed": 1.2,
+      "range": 1,
+      "cost": 20,
+      "faction": 2,
+      "shop": true,
+      "magic": false,
+      "skills": [
+        "spirit"
+      ],
+      "next": [
+        "soul",
+        "banshee"
+      ],
+      "description": "Бесплотный дух, питающийся жизненной силой живых."
+    },
+    {
+      "id": "soul",
+      "name": "Пожиратель душ",
+      "hp": 25,
+      "damage": 3,
+      "armor": 0,
+      "rate": 1,
+      "speed": 2,
+      "range": 1.5,
+      "cost": 50,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "spirit",
+        "possess"
+      ],
+      "next": [],
+      "description": "Древний дух, пожирающий жизненную силу и подчиняющий тела живых."
+    },
+    {
+      "id": "banshee",
+      "name": "Банша",
+      "hp": 25,
+      "damage": 3,
+      "armor": 0,
+      "rate": 1,
+      "speed": 2,
+      "range": 1.5,
+      "cost": 35,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "spirit",
+        "scream"
+      ],
+      "next": [],
+      "description": "Душа, чьи вопли разрушают волю врагов и обращают их в бегство."
+    },
+    {
+      "id": "archer",
+      "name": "Скелет-лучник",
+      "hp": 5,
+      "damage": 4,
+      "armor": 0,
+      "rate": 1.2,
+      "speed": 0.8,
+      "range": 20,
+      "cost": 15,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [],
+      "next": [],
+      "description": "Восставший из могилы лучник, без устали обрушивающий стрелы на противников."
+    },
+    {
+      "id": "mage",
+      "name": "Скелет-маг",
+      "hp": 5,
+      "damage": 5,
+      "armor": 0,
+      "rate": 1,
+      "speed": 0.8,
+      "range": 15,
+      "cost": 25,
+      "faction": 2,
+      "shop": false,
+      "magic": true,
+      "skills": [
+        "curse"
+      ],
+      "next": [],
+      "description": "Скелет, связавший свою волю с тёмной магией. Обрушивает на врагов чистую магическую силу."
+    },
+    {
+      "id": "slime",
+      "name": "Слизень",
+      "hp": 10,
+      "damage": 2,
+      "armor": 0,
+      "speed": 0.75,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "slime"
+      ],
+      "next": []
+    },
+    {
+      "id": "boar",
+      "name": "Кабан",
+      "hp": 17,
+      "damage": 3,
+      "armor": 0,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [],
+      "next": [],
+      "description": "Разбегается и таранит цель. Оглушение на 1 с: цель не двигается и атакует втрое медленнее."
+    },
+    {
+      "id": "wolf",
+      "name": "Волк",
+      "hp": 14,
+      "damage": 3,
+      "armor": 1,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "wolf"
+      ],
+      "next": []
+    },
+    {
+      "id": "spider",
+      "name": "Гигантский паук",
+      "hp": 21,
+      "damage": 4,
+      "armor": 1,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "spider"
+      ],
+      "next": []
+    },
+    {
+      "id": "bear",
+      "name": "Гигантский медведь",
+      "hp": 130,
+      "damage": 8,
+      "armor": 2,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": true,
+      "skills": [
+        "bear"
+      ],
+      "next": []
+    },
+    {
+      "id": "wood",
+      "name": "Лесной дух",
+      "hp": 30,
+      "damage": 4,
+      "armor": 2,
+      "speed": 1,
+      "rate": 1,
+      "range": 6,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "wood"
+      ],
+      "next": []
+    },
+    {
+      "id": "undead",
+      "name": "Проклятый",
+      "hp": 30,
+      "damage": 5,
+      "armor": 3,
+      "speed": 1,
+      "rate": 1,
+      "range": 6,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "undead"
+      ],
+      "next": []
+    },
+    {
+      "id": "ogre",
+      "name": "Огр",
+      "hp": 65,
+      "damage": 7,
+      "armor": 3,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "ogre"
+      ],
+      "next": []
+    },
+    {
+      "id": "harpy",
+      "name": "Гарпия",
+      "hp": 35,
+      "damage": 5,
+      "armor": 4,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [
+        "harpy"
+      ],
+      "next": []
+    },
+    {
+      "id": "dragon",
+      "name": "Дракон",
+      "hp": 380,
+      "damage": 12,
+      "armor": 4,
+      "speed": 1,
+      "rate": 1,
+      "range": 6,
+      "faction": 4,
+      "shop": false,
+      "boss": true,
+      "skills": [
+        "dragon"
+      ],
+      "next": []
+    },
+    {
+      "id": "tiny",
+      "name": "Малый слизень",
+      "hp": 3,
+      "damage": 1,
+      "armor": 0,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [],
+      "next": []
+    },
+    {
+      "id": "cub",
+      "name": "Медведь",
+      "hp": 22,
+      "damage": 3,
+      "armor": 0,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [],
+      "next": []
+    },
+    {
+      "id": "pup",
+      "name": "Волчонок",
+      "hp": 5,
+      "damage": 1,
+      "armor": 0,
+      "speed": 1,
+      "rate": 1,
+      "range": 1,
+      "faction": 4,
+      "shop": false,
+      "boss": false,
+      "skills": [],
+      "next": []
+    },
+    {
+      "id": "necromancer",
+      "name": "Некромант",
+      "hp": 17,
+      "damage": 5,
+      "armor": 1,
+      "rate": 1,
+      "speed": 1,
+      "range": 20,
+      "cost": 50,
+      "faction": 2,
+      "shop": true,
+      "magic": true,
+      "skills": [
+        "summon_undead",
+        "cold_breath"
+      ],
+      "next": [
+        "lich"
+      ],
+      "description": "Повелевает мёртвыми, призывает скелетов и замедляет атаки врагов ледяной магией.",
+      "summonCount": 2,
+      "castTime": 2,
+      "summonCooldown": 15,
+      "summonPool": [
+        "bones"
+      ],
+      "coldSlow": 0.3,
+      "coldDuration": 5
+    },
+    {
+      "id": "lich",
+      "name": "Лич",
+      "hp": 30,
+      "damage": 7,
+      "armor": 3,
+      "rate": 1,
+      "speed": 1,
+      "range": 20,
+      "cost": 75,
+      "faction": 2,
+      "shop": false,
+      "magic": true,
+      "skills": [
+        "lord_of_dead",
+        "icy_dread"
+      ],
+      "next": [],
+      "description": "Владыка мёртвых призывает улучшенных скелетов и сковывает противников леденящей магией.",
+      "summonCount": 2,
+      "castTime": 2,
+      "summonCooldown": 12,
+      "summonPool": [
+        "warrior",
+        "mage",
+        "archer"
+      ],
+      "coldSlow": 0.5,
+      "coldDuration": 5
+    },
+    {
+      "id": "footman",
+      "name": "Пехотинец",
+      "hp": 15,
+      "damage": 4,
+      "armor": 3,
+      "rate": 1,
+      "speed": 1,
+      "range": 1,
+      "cost": 25,
+      "faction": 0,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "shield_ranged"
+      ],
+      "next": [
+        "commander",
+        "knight"
+      ],
+      "description": "Солдат королевства, вооружённый мечом и щитом. Прикрывает строй и выдерживает огонь стрелков и магов."
+    },
+    {
+      "id": "crossbowman",
+      "name": "Арбалетчик",
+      "hp": 8,
+      "damage": 5,
+      "armor": 1,
+      "rate": 0.6,
+      "speed": 0.8,
+      "range": 20,
+      "cost": 20,
+      "faction": 0,
+      "shop": true,
+      "magic": false,
+      "skills": [
+        "armor_piercing"
+      ],
+      "next": [
+        "heavy_crossbowman"
+      ],
+      "description": "Стрелок людей, вооружённый арбалетом. Болты полностью игнорируют защиту цели."
+    },
+    {
+      "id": "spearman",
+      "name": "Копейщик",
+      "hp": 12,
+      "damage": 4,
+      "armor": 2,
+      "rate": 1,
+      "speed": 1,
+      "range": 2,
+      "cost": 25,
+      "skills": [
+        "long_spear"
+      ],
+      "next": [
+        "shield_spearman",
+        "standard_bearer",
+        "halberdier"
+      ],
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "shield_spearman",
+      "name": "Копейщик со щитом",
+      "hp": 15,
+      "damage": 4,
+      "armor": 4,
+      "rate": 1,
+      "speed": 1,
+      "range": 2,
+      "cost": 30,
+      "skills": [
+        "long_spear",
+        "shield_ranged"
+      ],
+      "next": [],
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "standard_bearer",
+      "name": "Знаменосец",
+      "hp": 12,
+      "damage": 4,
+      "armor": 2,
+      "rate": 1,
+      "speed": 1,
+      "range": 2,
+      "cost": 30,
+      "skills": [
+        "battle_banner"
+      ],
+      "next": [],
+      "armyLimit": 1,
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "halberdier",
+      "name": "Алебардист",
+      "hp": 15,
+      "damage": 6,
+      "armor": 2,
+      "rate": 0.8,
+      "speed": 1,
+      "range": 2,
+      "cost": 30,
+      "skills": [
+        "cleave"
+      ],
+      "next": [],
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "commander",
+      "name": "Командир пехоты",
+      "hp": 15,
+      "damage": 4,
+      "armor": 3,
+      "rate": 1,
+      "speed": 1,
+      "range": 1,
+      "cost": 35,
+      "skills": [
+        "shield_ranged",
+        "battle_order"
+      ],
+      "next": [],
+      "armyLimit": 1,
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "knight",
+      "name": "Пеший рыцарь",
+      "hp": 25,
+      "damage": 6,
+      "armor": 5,
+      "rate": 1,
+      "speed": 0.8,
+      "range": 1,
+      "cost": 35,
+      "skills": [
+        "shield_ranged",
+        "heavy_armor"
+      ],
+      "next": [
+        "paladin"
+      ],
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "paladin",
+      "name": "Паладин",
+      "hp": 35,
+      "damage": 8,
+      "armor": 6,
+      "rate": 1,
+      "speed": 0.8,
+      "range": 1,
+      "cost": 60,
+      "skills": [
+        "shield_ranged",
+        "heavy_armor",
+        "battle_hammer",
+        "divine_revive"
+      ],
+      "next": [],
+      "armyLimit": 1,
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "heavy_crossbowman",
+      "name": "Тяжёлый арбалетчик",
+      "hp": 12,
+      "damage": 7,
+      "armor": 3,
+      "rate": 0.6,
+      "speed": 0.6,
+      "range": 20,
+      "cost": 30,
+      "skills": [
+        "pavise",
+        "armor_piercing"
+      ],
+      "next": [],
+      "shop": false,
+      "magic": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "cleric",
+      "name": "Священнослужитель",
+      "hp": 6,
+      "damage": 3,
+      "armor": 0,
+      "rate": 0.8,
+      "speed": 1,
+      "range": 15,
+      "cost": 20,
+      "skills": [
+        "blessing"
+      ],
+      "next": [
+        "healer",
+        "battle_mage"
+      ],
+      "shop": true,
+      "magic": true,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "healer",
+      "name": "Целитель",
+      "hp": 10,
+      "damage": 4,
+      "armor": 1,
+      "rate": 0.8,
+      "speed": 1,
+      "range": 15,
+      "cost": 35,
+      "skills": [
+        "great_blessing",
+        "purify"
+      ],
+      "next": [],
+      "magic": true,
+      "shop": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "battle_mage",
+      "name": "Боевой маг",
+      "hp": 8,
+      "damage": 5,
+      "armor": 0,
+      "rate": 0.9,
+      "speed": 1,
+      "range": 20,
+      "cost": 35,
+      "skills": [
+        "lightning"
+      ],
+      "next": [
+        "archmage"
+      ],
+      "magic": true,
+      "shop": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "archmage",
+      "name": "Архимаг",
+      "hp": 15,
+      "damage": 7,
+      "armor": 2,
+      "rate": 1,
+      "speed": 1,
+      "range": 25,
+      "cost": 60,
+      "skills": [
+        "chain_lightning",
+        "water_ball"
+      ],
+      "next": [],
+      "magic": true,
+      "shop": false,
+      "faction": 0,
+      "description": "Боец людей. Характеристики и способности соответствуют утверждённой карточке."
+    },
+    {
+      "id": "elf_scout",
+      "name": "Эльф-разведчик",
+      "hp": 6,
+      "damage": 3,
+      "armor": 0,
+      "rate": 1.2,
+      "speed": 1.3,
+      "range": 15,
+      "cost": 10,
+      "shop": true,
+      "magic": false,
+      "skills": [],
+      "next": [
+        "elf_archer",
+        "elf_hunter"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "elf_archer",
+      "name": "Эльф-лучник",
+      "hp": 8,
+      "damage": 4,
+      "armor": 0,
+      "rate": 1.4,
+      "speed": 1.3,
+      "range": 20,
+      "cost": 20,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "double_arrow"
+      ],
+      "next": [
+        "elf_sniper"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "elf_hunter",
+      "name": "Охотник",
+      "hp": 10,
+      "damage": 4,
+      "armor": 1,
+      "rate": 1.3,
+      "speed": 1.3,
+      "range": 20,
+      "cost": 25,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "poison_arrows"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "elf_sniper",
+      "name": "Снайпер",
+      "hp": 10,
+      "damage": 6,
+      "armor": 0,
+      "rate": 1.3,
+      "speed": 1.2,
+      "range": 25,
+      "cost": 40,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "sniper_shot"
+      ],
+      "next": [
+        "elf_leader"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "elf_leader",
+      "name": "Предводитель эльфов",
+      "hp": 20,
+      "damage": 10,
+      "armor": 2,
+      "rate": 1.3,
+      "speed": 1.3,
+      "range": 30,
+      "cost": 60,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "leader_shot",
+        "leader_aura",
+        "arrow_hail"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": "",
+      "armyLimit": 1
+    },
+    {
+      "id": "elf_warrior",
+      "name": "Эльф-воин",
+      "hp": 12,
+      "damage": 3,
+      "armor": 1,
+      "rate": 1.2,
+      "speed": 1.2,
+      "range": 1,
+      "cost": 15,
+      "shop": true,
+      "magic": false,
+      "skills": [],
+      "next": [
+        "forest_guard",
+        "blade_dancer"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "forest_guard",
+      "name": "Страж леса",
+      "hp": 18,
+      "damage": 4,
+      "armor": 4,
+      "rate": 1,
+      "speed": 0.9,
+      "range": 2,
+      "cost": 30,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "shield",
+        "long_spear"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "blade_dancer",
+      "name": "Танцор клинков",
+      "hp": 14,
+      "damage": 5,
+      "armor": 2,
+      "rate": 1.6,
+      "speed": 1.5,
+      "range": 1,
+      "cost": 35,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "fast_blades",
+        "shadow_step"
+      ],
+      "next": [
+        "shadow_blade"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "shadow_blade",
+      "name": "Теневой клинок",
+      "hp": 16,
+      "damage": 7,
+      "armor": 2,
+      "rate": 1.8,
+      "speed": 1.8,
+      "range": 1,
+      "cost": 40,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "shadow_cloak",
+        "death_strike",
+        "fast_blades"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": "",
+      "armyLimit": 1
+    },
+    {
+      "id": "elf_druid",
+      "name": "Друид",
+      "hp": 8,
+      "damage": 3,
+      "armor": 0,
+      "rate": 0.8,
+      "speed": 1,
+      "range": 15,
+      "cost": 25,
+      "shop": true,
+      "magic": true,
+      "skills": [
+        "elf_roots"
+      ],
+      "next": [
+        "high_druid",
+        "wind_caster"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "high_druid",
+      "name": "Верховный друид",
+      "hp": 12,
+      "damage": 5,
+      "armor": 1,
+      "rate": 0.9,
+      "speed": 1,
+      "range": 20,
+      "cost": 35,
+      "shop": false,
+      "magic": true,
+      "skills": [
+        "elf_roots",
+        "summon_ent"
+      ],
+      "next": [
+        "nature_lord"
+      ],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "nature_lord",
+      "name": "Повелитель природы",
+      "hp": 18,
+      "damage": 7,
+      "armor": 2,
+      "rate": 1,
+      "speed": 1,
+      "range": 25,
+      "cost": 60,
+      "shop": false,
+      "magic": true,
+      "skills": [
+        "elf_roots",
+        "summon_ent",
+        "forest_heal"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": "",
+      "armyLimit": 1
+    },
+    {
+      "id": "wind_caster",
+      "name": "Заклинатель ветра",
+      "hp": 10,
+      "damage": 5,
+      "armor": 0,
+      "rate": 1,
+      "speed": 1,
+      "range": 20,
+      "cost": 35,
+      "shop": false,
+      "magic": true,
+      "skills": [
+        "wind_gust",
+        "wind_cover"
+      ],
+      "next": [],
+      "faction": 3,
+      "description": ""
+    },
+    {
+      "id": "small_ent",
+      "name": "Малый энт",
+      "hp": 10,
+      "damage": 3,
+      "armor": 1,
+      "rate": 1,
+      "speed": 0.8,
+      "range": 1,
+      "cost": 0,
+      "shop": false,
+      "magic": false,
+      "skills": [],
+      "next": [],
+      "faction": 3,
+      "description": "",
+      "summonOnly": true,
+      "large": false
+    },
+    {
+      "id": "ancient_ent",
+      "name": "Древний энт",
+      "hp": 25,
+      "damage": 6,
+      "armor": 3,
+      "rate": 1,
+      "speed": 0.8,
+      "range": 1,
+      "cost": 0,
+      "shop": false,
+      "magic": false,
+      "skills": [],
+      "next": [],
+      "faction": 3,
+      "description": "",
+      "summonOnly": true,
+      "large": true
+    }
+  ],
+  "enemyAbilityTestValues": true,
+  "enemyAbilities": {
+    "boar": {
+      "cooldown": 10,
+      "range": 6,
+      "damage": 3,
+      "push": 1.5,
+      "speed": 8,
+      "windup": 0.3,
+      "stun": 1
+    },
+    "wolf": {
+      "cooldown": 14,
+      "duration": 4,
+      "summons": 3,
+      "range": 8
+    },
+    "spider": {
+      "cooldown": 9,
+      "range": 6,
+      "duration": 3,
+      "poisonDuration": 5,
+      "poisonDps": 0.5
+    },
+    "bear": {
+      "cooldown": 10,
+      "radius": 3,
+      "damage": 4,
+      "stun": 1.5,
+      "buffDuration": 5,
+      "bonusDamage": 2
+    },
+    "wood": {
+      "cooldown": 9,
+      "range": 7,
+      "duration": 3,
+      "dps": 1,
+      "heal": 2,
+      "radius": 4
+    },
+    "undead": {
+      "cooldown": 10,
+      "range": 7,
+      "duration": 5,
+      "damageMultiplier": 0.75,
+      "armorReduction": 1,
+      "reviveFraction": 0.4
+    },
+    "ogre": {
+      "cooldown": 12,
+      "duration": 5,
+      "bonusDamage": 3,
+      "resistance": 0.3,
+      "damage": 5,
+      "push": 1.5
+    },
+    "harpy": {
+      "cooldown": 9,
+      "range": 8,
+      "damage": 4
+    },
+    "dragon": {
+      "cooldown": 14,
+      "range": 8,
+      "damage": 7,
+      "width": 2.5,
+      "duration": 5
+    }
+  },
+  "battleSpeed": 0.75,
+  "initialAbilityDelay": 3.0,
+  "possessRange": 10
+}
