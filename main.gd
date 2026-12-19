@@ -49,6 +49,7 @@ var gold_label
 var portrait_cache={}
 var page = ""
 var bot_selected_side=-1
+var bot_difficulty=0
 var lab_active=false
 var lab_saved_game
 var lab_left="bones"
@@ -81,6 +82,7 @@ func _ready():
 	nickname = settings.get_value("profile","name",nickname)
 	crystals = settings.get_value("profile","crystals",0)
 	pace = clampi(int(settings.get_value("profile","pace",1)),1,2) if settings.get_value("profile","pace_revision",0)==3 else 1
+	bot_difficulty=clampi(int(settings.get_value("profile","bot_difficulty",0)),0,3)
 	menu()
 
 func save():
@@ -88,6 +90,7 @@ func save():
 	settings.set_value("profile","crystals",crystals)
 	settings.set_value("profile","pace",pace)
 	settings.set_value("profile","pace_revision",3)
+	settings.set_value("profile","bot_difficulty",bot_difficulty)
 	if settings.save(save_path) != OK:
 		push_warning("Не удалось сохранить профиль")
 
@@ -285,7 +288,7 @@ func dialog(title):
 func choose(match_mode=Game.MODE_PVE):
 	var duel=match_mode==Game.MODE_DUEL
 	dialog("Выживание" if match_mode==Game.MODE_SURVIVAL else ("Один на один с ботом" if duel else "Тренировка с ИИ"))
-	caption("Выбери фракцию",269,169,430 if duel else 743,48,23,DIM,1)
+	caption("Выбери фракцию",269,169,210 if duel else 743,48,23,DIM,1)
 	if duel:
 		var opponent=OptionButton.new()
 		var sides=[-1]
@@ -298,6 +301,11 @@ func choose(match_mode=Game.MODE_PVE):
 		opponent.add_theme_font_size_override("font_size",17)
 		opponent.item_selected.connect(func(index):bot_selected_side=sides[index])
 		place(opponent,733,174,278,42)
+		var difficulty=tactic_options("BotDifficulty",{"0":"Лёгкий","1":"Средний","2":"Сложный","3":"Эксперт"},str(bot_difficulty),489,174,229)
+		difficulty.tooltip_text="Сложность ИИ"
+		difficulty.item_selected.connect(func(index):
+			bot_difficulty=index
+			save())
 	var desc = ["Налогообложение\n+10 золота за раунд\nПобеда: 40\nПоражение: 30","Жажда битвы\nHP ниже 50%:\n+25% к скорости\nатаки","Мёртвое тело\nИммунитет\nк негативным\nэффектам","Лесная грация\nУклонение 15%\nот обычных\nфизических атак"]
 	for i in FACTIONS.size():
 		var x = 263+192*i
@@ -503,7 +511,7 @@ func draw_lock(icon):
 
 func begin(side,match_mode=Game.MODE_PVE):
 	if not FactionRules.allowed(side):return
-	game = Game.new(side,match_mode,bot_selected_side)
+	game = Game.new(side,match_mode,bot_selected_side,0,bot_difficulty)
 	setup()
 
 func show_bot_army():

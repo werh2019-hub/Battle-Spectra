@@ -52,6 +52,8 @@ var mode=MODE_PVE
 var bot=null
 var bot_faction=-1
 var bot_prepared_round=0
+var bot_difficulty=0
+var bot_history=[]
 var duel_seed=0
 var score=[0,0]
 var draws=0
@@ -61,7 +63,7 @@ var kill_gold=0
 var combat_events=[]
 var combat_totals=[{"attack":0.0,"ability":0.0,"heal":0.0},{"attack":0.0,"ability":0.0,"heal":0.0}]
 
-func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
+func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0,difficulty=0):
 	for unit in rules.units:
 		db[unit.id] = unit
 	var survival_config=Survival.register_monsters(self)
@@ -70,6 +72,7 @@ func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 	remaining = rules.prepare
 	board.resize(40)
 	mode=match_mode
+	bot_difficulty=clampi(difficulty,0,3)
 	if mode in [MODE_SURVIVAL,MODE_LAB]:survival=Survival.new(self,survival_config)
 	if mode==MODE_DUEL:
 		duel_seed=seed_value if seed_value!=0 else randi()
@@ -83,7 +86,7 @@ func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 func prepare_bot():
 	if mode!=MODE_DUEL or bot_prepared_round==round_no:return
 	bot.round_no=round_no
-	BotArmy.prepare(bot,round_no,duel_seed)
+	BotArmy.prepare(bot,round_no,duel_seed,bot_difficulty,bot_history)
 	bot_prepared_round=round_no
 
 func final_round():
@@ -284,7 +287,7 @@ func start():
 				var p=cell_pos(i)+DEPLOY_OFFSET
 				var slot=bot.board[i]
 				slot.movementTactic=MovementRules.normalize(slot.get("movementTactic","direct"),bot.db[slot.id],false)
-				spawn(slot.id,1,Vector2(p.x,-p.y),get_target_priority(slot),true,slot.movementTactic)
+				spawn(slot.id,1,Vector2(p.x,-p.y),get_target_priority(slot),true,slot.movementTactic).board_unit=true
 	else:
 		var army = opposition()
 		for i in army.size():
@@ -631,6 +634,7 @@ func deal_damage(a,b,damage,kind="attack",source_side=-1):
 	record_combat(a,b,effective,kind,source_side)
 	if before>0 and b.hp<=0 and not b.bounty_paid:
 		b.bounty_paid=true
+		b.first_death=elapsed
 		var side=team(a) if source_side<0 else source_side
 		var credited=side==0 and team(b)!=side
 		if survival and survival.bonus and b.d.id==survival.cfg.bonus.id:credited=true
@@ -1018,6 +1022,9 @@ func step():
 			reward = int(rules.win if won else rules.loss)+(10 if faction==0 else 0)
 			gold += reward
 		if mode==MODE_DUEL:
+			if bot_difficulty>0 and not final_round():
+				bot_history.append(BotArmy.observe(self))
+				if bot_history.size()>3:bot_history.pop_front()
 			bot_reward=(int(rules.crystals) if not won and not drawn else 0) if final_round() else int(rules.win if not won and not drawn else rules.loss)+(10 if bot_faction==0 else 0)
 			if not final_round():bot.gold+=bot_reward
 		phase = RESULT
