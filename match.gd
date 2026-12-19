@@ -3,6 +3,7 @@ extends RefCounted
 const FactionRules=preload("res://faction_rules.gd")
 const HumanRules=preload("res://human_rules.gd")
 const ElfRules=preload("res://elf_rules.gd")
+const MovementRules=preload("res://movement_rules.gd")
 const BotArmy=preload("res://bot_army.gd")
 const Survival=preload("res://survival.gd")
 const MODE_SURVIVAL="survival"
@@ -23,6 +24,7 @@ const WAVE_FRONT = HALF_LENGTH - 7
 const COLS = [3,4,2,5,1,6,0,7]
 var rules = JSON.parse_string(FileAccess.get_file_as_string("res://Balance.json"))
 var db = {}
+var movement=MovementRules.new()
 var faction: int
 var gold: int
 var board = []
@@ -98,7 +100,7 @@ func buy(cell, id):
 	if not d.shop or d.faction != faction or d.cost > gold:
 		return false
 	if not army_limit_available(id):return false
-	board[cell] = {"id":id, "targetPriority":"nearest"}
+	board[cell] = {"id":id, "targetPriority":"nearest", "movementTactic":"direct"}
 	gold -= int(d.cost)
 	return true
 
@@ -109,7 +111,11 @@ func upgrade(cell, id):
 		return false
 	if not army_limit_available(id):return false
 	if db[id].cost > gold:return false
+	var previous=board[cell].get("movementTactic","direct")
 	board[cell].id = id
+	board[cell].movementTactic=get_movement_tactic(board[cell])
+	if previous=="kite" and board[cell].movementTactic=="direct":
+		last_error="Дистанционный бой недоступен. Назначена прямая атака."
 	gold -= int(db[id].cost)
 	return true
 
@@ -164,12 +170,15 @@ func spawn_slot(id,side,bounty_eligible):
 				return -2
 	return -1
 
-func spawn(id, side, pos, priority = "nearest",bounty_eligible=true):
+func spawn(id, side, pos, priority = "nearest",bounty_eligible=true,movement_tactic="direct"):
 	var slot=spawn_slot(id,side,bounty_eligible)
 	if slot==-2:return null
 	var a = {"actor_id":actors.size(), "d":db[id], "side":side, "pos":pos, "previous_pos":pos, "hp":db[id].hp, "targetPriority":normalize_target_priority(priority),
 		"chill":0.0, "frost":0.0, "cast_left":0.0, "summon_cool":0.0, "daze":0.0, "charging":0, "charge_left":0.0, "charge_speed":0.0, "charge_target":-1, "charge_direction":Vector2.ZERO, "push_velocity":Vector2.ZERO, "cool":0.0, "hit":0.0, "split":false, "rage":0.0, "ability":0.0, "pulse":1.0,
 		"curse":0.0, "stacks":0, "fear":0.0, "shout":0.0, "control":0.0, "aim":null, "fx":"", "fx_time":0.0, "root":0.0, "stun":0.0, "poison":0.0, "poison_dps":0.0, "roots":0.0, "root_dps":0.0, "weaken":0.0, "buff":0.0, "bonus":0.0, "flight":0.0, "summoned":false, "revived":false}
+	a.movementTactic=MovementRules.normalize(movement_tactic,a.d)
+	a.move_state=""
+	if a.movementTactic!="direct":a.maneuver={}
 	if a.d.has("maxMana"):a.mana=float(a.d.maxMana)
 	if id == "harpy":
 		a.flight = 99999.0
@@ -201,6 +210,7 @@ func start():
 	rng.seed = round_no * 713 + wave
 	phase = BATTLE
 	actors.clear()
+	movement=MovementRules.new()
 	kill_gold=0
 	combat_events.clear()
 	for totals in combat_totals:
@@ -217,13 +227,13 @@ func start():
 	drawn=false
 	for i in 40:
 		if board[i]:
-			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,get_target_priority(board[i])).board_unit=true
+			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,get_target_priority(board[i]),true,get_movement_tactic(board[i])).board_unit=true
 	if survival:survival.start(self)
 	if mode==MODE_DUEL:
 		for i in 40:
 			if bot.board[i]:
 				var p=cell_pos(i)+DEPLOY_OFFSET
-				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),get_target_priority(bot.board[i]))
+				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),get_target_priority(bot.board[i]),true,bot.get_movement_tactic(bot.board[i]))
 	else:
 		var army = opposition()
 		for i in army.size():
@@ -279,7 +289,18 @@ func set_target_priority(cell,priority):
 	board[cell].erase("weakest")
 	return true
 
-func target(a,for_ability=false):
+func get_movement_tactic(slot):
+	return MovementRules.normalize(slot.get("movementTactic","direct"),db[slot.id])
+
+func set_movement_tactic(cell,tactic):
+	if phase!=PREP or cell<0 or cell>=board.size() or board[cell]==null:return false
+	var slot=board[cell]
+	if not MovementRules.TACTICS.has(tactic) or MovementRules.normalize(tactic,db[slot.id])!=tactic:return false
+	slot.movementTactic=tactic
+	return true
+
+func target(a,for_ability=false,max_range=INF):
+	var max_distance=max_range*max_range
 	var priority="nearest" if for_ability else get_target_priority(a)
 	var best=null
 	var best_score=INF
@@ -289,6 +310,7 @@ func target(a,for_ability=false):
 		if b.hp<=0 or b.get("invisible",0)>0 or team(b)==team(a) or (b.flight>0 and a.d.range<=3):
 			continue
 		var distance=a.pos.distance_squared_to(b.pos)
+		if distance>max_distance:continue
 		var committed=incoming_damage.get(b.actor_id,0.0)>=b.hp
 		var score=distance
 		match priority:
@@ -817,7 +839,9 @@ func step():
 			var tick = minf(a.roots,STEP)
 			deal_damage(actors[a.root_source] if a.root_source>=0 else a,a,a.root_dps*tick,"ability",a.root_side)
 			a.roots = maxf(0,a.roots-STEP)
+		a.move_state=""
 		var gust_displaced=a.gust_time>0
+		var pushed=a.push_velocity.length_squared()>0.0001
 		if a.gust_time>0:
 			var gust_dt=minf(STEP,a.gust_time)
 			a.pos=(a.pos+a.gust_velocity*gust_dt).clamp(FIELD_MIN,FIELD_MAX)
@@ -836,8 +860,12 @@ func step():
 		if ElfRules.advance_dash(self,a):continue
 		if advance_summoning(a):
 			continue
+		var tactic=a.movementTactic
 		var b = target(a)
 		if not b:
+			if tactic.begins_with("flank") and not a.maneuver.get("done",false):
+				movement.end_flank(a,true)
+			if tactic=="hold":a.move_state="holding"
 			continue
 		var dist = a.pos.distance_to(b.pos)
 		if a.fear > 0 and a.daze<=0:
@@ -847,24 +875,62 @@ func step():
 		if get_target_priority(a)!="nearest" and ("possess" in a.d.skills or "scream" in a.d.skills or "rage" in a.d.skills or int(a.d.faction)==FactionRules.CREATURES):
 			ability_target=target(a,true)
 		var ability_distance=a.pos.distance_to(ability_target.pos) if ability_target!=null else INF
+		var before_skill=a.pos
 		if a.daze<=0 and ability_target!=null:
 			enemy_skills(a,ability_target,ability_distance)
 		if a.charging>0:
 			continue
 		if ability_target!=null:skills(a,ability_target,ability_distance)
-		dist = a.pos.distance_to(b.pos)
-		if a.hp <= 0 or b.hp <= 0 or team(a) == team(b):
-			continue
+		if a.hp<=0:continue
+		if tactic!="direct" and (pushed or before_skill!=a.pos):continue
 		var reach=a.d.range*a.get("aura_range",1.0)
-		if dist > reach + 0.00001:
-			if a.root > 0 or a.daze>0:
-				continue
+		var move_speed=a.d.speed*a.get("aura_move",1.0)
+		var speed_step=move_speed*STEP
+		if tactic=="hold":
+			a.move_state="holding"
+			var in_reach=b
+			if b.hp<=0 or team(a)==team(b) or b.invisible>0 or (b.flight>0 and a.d.range<=3) or a.pos.distance_to(b.pos)>reach+0.00001:
+				in_reach=target(a,false,reach+0.00001)
+			if in_reach!=null:
+				a.aim=in_reach.pos
+				if a.cool<=0.00001:
+					a.move_state="attack"
+					strike(a,in_reach)
+			elif a.hit<=0:a.aim=null
+			continue
+		if b.hp<=0 or team(a)==team(b):continue
+		dist=a.pos.distance_to(b.pos)
+		var can_move=a.root<=0 and a.daze<=0
+		if tactic.begins_with("flank") and can_move and movement.flank(self,a,b,speed_step):
+			continue
+		if tactic=="kite":
+			if can_move and MovementRules.kite(self,a,reach,speed_step):continue
+			if dist>reach+0.00001:
+				var available=target(a,false,reach+0.00001)
+				if available!=null:
+					b=available
+					dist=a.pos.distance_to(b.pos)
+		var fallback=tactic.begins_with("flank") and a.maneuver.get("failed",false)
+		if dist>reach+0.00001:
+			if not can_move:continue
 			# Start the melee windup on the final approach instead of pausing on arrival.
-			if a.d.range<=3 and a.cool<=0.00001 and dist<=a.d.range+a.d.speed*a.get("aura_move",1.0)*0.18:
+			if a.d.range<=3 and a.cool<=0.00001 and dist<=a.d.range+move_speed*0.18:
 				strike(a,b)
-			a.pos = a.pos.move_toward(b.pos, minf(dist - reach,a.d.speed*a.get("aura_move",1.0)*STEP*(2.0 if a.d.id=="wolf" and a.buff>0 else 1.0)))
-		elif a.cool <= 0.00001:
+			var travel=minf(dist-reach,speed_step*(2.0 if a.d.id=="wolf" and a.buff>0 else 1.0))
+			a.move_state="fallback" if fallback else "approach"
+			if tactic=="direct":
+				a.pos=a.pos.move_toward(b.pos,travel)
+			elif not MovementRules.try_move(self,a,b.pos,travel) and a.cool<=0.00001:
+				# A unit blocking a tactical lane can be engaged if already in reach.
+				var blocking_target=target(a,false,reach+0.00001)
+				if blocking_target!=null:
+					a.move_state="fallback" if fallback else "attack"
+					strike(a,blocking_target)
+		elif a.cool<=0.00001:
+			a.move_state="fallback" if fallback else "attack"
 			strike(a,b)
+		elif fallback:
+			a.move_state="fallback"
 	process_hits()
 	HumanRules.process_spells(self)
 	# Resolve deaths before checking victory. Newly split slimes act on the following tick.

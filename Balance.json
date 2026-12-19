@@ -1371,6 +1371,24 @@
       "duration": 5
     }
   },
+  "movementTactics": {
+    "formationInterval": 0.4,
+    "unitClearance": 0.46,
+    "edgeMargin": 0.2,
+    "flankClearance": 0.85,
+    "flankDepth": 1.6,
+    "waypointRadius": 0.3,
+    "flankTimeout": 34.0,
+    "flankStuckTime": 1.5,
+    "kiteStartRatio": 0.45,
+    "kiteStopRatio": 0.70,
+    "kiteMaxStart": 7.0,
+    "kiteMaxGap": 2.2,
+    "kiteScanInterval": 0.25,
+    "kiteRetreatTime": 1.2,
+    "kiteRecovery": 2.5,
+    "kiteTotalRetreat": 6.0
+  },
   "battleSpeed": 0.75,
   "initialAbilityDelay": 2,
   "possessRange": 10

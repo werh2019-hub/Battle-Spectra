@@ -54,6 +54,7 @@ var lab_saved_game
 var lab_left="bones"
 var lab_right="boar"
 var lab_filters=[0,0]
+var lab_movement=["direct","direct"]
 var lab_paused=false
 var lab_speed=0.75
 var lab_pause_button
@@ -557,7 +558,7 @@ func draw_board(note=""):
 		var cell_width=absf(world.camera.unproject_position(cell_world+Vector3.RIGHT*0.59).x-pos.x)*2.0
 		var cell_height=absf(world.camera.unproject_position(cell_world+Vector3.BACK*0.59).y-pos.y)*2.0
 		place(b,pos.x-cell_width*0.5,pos.y-cell_height*0.5,cell_width,cell_height)
-	panel(902,101,356,468,"142433f9","b4915a")
+	panel(902,101,356,478,"142433f9","b4915a").mouse_filter=Control.MOUSE_FILTER_STOP
 	if (selected >= 0 and game.board[selected]) or not item.is_empty():
 		card()
 	else:
@@ -695,26 +696,24 @@ func card():
 	caption(d.name,915,110,330,48,25,GOLD,1,serif)
 	button("Карточка воина",920,160,320,34,unit_sheet.bind(d.id),false,17)
 	var info = "HP: %s   Защита: %s\nУрон: %s (%s)\nАтак/с: %s\nСкорость: %s м/с; дальность: %s м\n\n%s" % [d.hp,d.armor,d.damage,"магический" if d.get("magic",false) else "физический",d.rate,d.speed,d.range,unit_ability_card(d)]
-	var body_height = 303 if selected>=0 and d.next.is_empty() else 146
+	var body_height = 153 if selected>=0 and d.next.is_empty() else (88 if selected>=0 else 146)
 	scroll_text(info,920,204,320,body_height)
 	caption("Характеристики и способности ↕",920,204+body_height,320,17,13,DIM)
 	if selected >= 0:
-		var y=518 if d.next.is_empty() else 369
-		caption("Тактика",920,y,89,44,17,GOLD)
-		var priority_menu=OptionButton.new()
-		priority_menu.name="TargetPriority"
-		priority_menu.add_theme_font_size_override("font_size",18)
-		var popup=priority_menu.get_popup()
-		popup.add_theme_font_size_override("font_size",21)
-		popup.add_theme_constant_override("v_separation",15)
+		var y=382 if d.next.is_empty() else 314
+		caption("Тактика",920,y,320,18,16,GOLD)
+		caption("Цель",920,y+21,103,44,16,TEXT)
+		caption("Передвижение",920,y+67,115,44,14,TEXT)
 		var priorities=Game.TARGET_PRIORITIES.keys()
-		for priority in priorities:priority_menu.add_item(Game.TARGET_PRIORITIES[priority])
-		priority_menu.selected=priorities.find(game.get_target_priority(slot))
+		var priority_menu=tactic_options("TargetPriority",Game.TARGET_PRIORITIES,game.get_target_priority(slot),1035,y+21,205)
 		priority_menu.item_selected.connect(set_selected_priority.bind(selected,slot,priorities))
-		place(priority_menu,1010,y,230,44)
+		var movement=game.get_movement_tactic(slot)
+		var movement_menu=movement_options(d,movement,1035,y+67,205)
+		var description=caption(Game.MovementRules.DESCRIPTIONS[movement],920,y+113,320,19,13,DIM)
+		movement_menu.item_selected.connect(set_selected_movement.bind(selected,slot,description))
 		for i in d.next.size():
-			var u = game.db[d.next[i]]
-			button("%s    %d" % [u.name,u.cost],920,428+i*47,320,43,improve.bind(u.id),true,18)
+			var u=game.db[d.next[i]]
+			button("%s    %d" % [u.name,u.cost],920,448+i*43,320,40,improve.bind(u.id),true,17)
 	else:
 		caption("Выбери свободную клетку",920,377,320,60,19,GOLD,1)
 
@@ -747,9 +746,34 @@ func cell_clicked(i):
 func improve(id):
 	game.last_error=""
 	if game.upgrade(selected,id):
-		draw_board("Улучшение получено")
+		draw_board(game.last_error if not game.last_error.is_empty() else "Улучшение получено")
 	else:
 		hint.text = game.last_error if not game.last_error.is_empty() else "Недостаточно золота"
+
+func tactic_options(node_name,options,value,x,y,width):
+	var menu_option=OptionButton.new()
+	menu_option.name=node_name
+	menu_option.mouse_filter=Control.MOUSE_FILTER_STOP
+	menu_option.add_theme_font_size_override("font_size",17)
+	var popup=menu_option.get_popup()
+	popup.add_theme_font_size_override("font_size",21)
+	popup.add_theme_constant_override("v_separation",15)
+	for key in options:menu_option.add_item(options[key])
+	menu_option.selected=options.keys().find(value)
+	return place(menu_option,x,y,width,44)
+
+func movement_options(d,value,x,y,width):
+	var tactics=Game.MovementRules.TACTICS
+	var option=tactic_options("MovementTactic",tactics,value,x,y,width)
+	option.set_item_disabled(tactics.keys().find("kite"),d.range<=3)
+	return option
+
+func set_selected_movement(index,cell,slot,description):
+	if page!="setup" or selected!=cell or not is_same(game.board[cell],slot):return
+	var tactic=Game.MovementRules.TACTICS.keys()[index]
+	if game.set_movement_tactic(cell,tactic):
+		description.text=Game.MovementRules.DESCRIPTIONS[tactic]
+		world.show_order(game.cell_pos(cell),tactic)
 
 func set_selected_priority(index,cell,slot,priorities):
 	if page=="setup" and selected==cell and is_same(game.board[cell],slot):
@@ -896,7 +920,10 @@ func update_fight_inspector():
 	var lines=PackedStringArray(["[b]%s[/b]" % d.name,"Здоровье: %s / %s" % [combat_number(maxf(0,a.hp)),combat_number(d.hp)]])
 	if a.has("mana"):
 		lines.append("Мана: %s / %s · +%s/с" % [combat_number(a.mana),combat_number(d.maxMana),combat_number(d.manaRegen)])
-	lines.append("Тактика · "+Game.TARGET_PRIORITIES[game.get_target_priority(a)])
+	lines.append("Цель · "+Game.TARGET_PRIORITIES[game.get_target_priority(a)])
+	lines.append("Передвижение · "+Game.MovementRules.TACTICS[a.movementTactic])
+	if a.hp>0 and Game.MovementRules.STATES.has(a.move_state):
+		lines.append(Game.MovementRules.STATES[a.move_state])
 	var active=d.get("manaCosts",{}).keys()
 	if d.id=="boar":active.append("boar")
 	for id in active:
@@ -1154,6 +1181,7 @@ func lab_select(id,side):
 		lab_left=id
 	else:
 		lab_right=id
+	lab_movement[side]=Game.MovementRules.normalize(lab_movement[side],game.db[id])
 	lab_picker()
 
 func lab_filter(value,side):
@@ -1226,10 +1254,21 @@ func lab_picker():
 	caption(game.db[lab_left].name,330,146,295,44,23,TEXT,1,bold)
 	caption(game.db[lab_right].name,655,146,295,44,23,TEXT,1,bold)
 	caption("VS",602,262,76,50,27,GOLD,1,bold)
+	for side in 2:
+		var d=game.db[lab_left if side==0 else lab_right]
+		var tactic=Game.MovementRules.normalize(lab_movement[side],d)
+		var option=movement_options(d,tactic,330+side*326,370,294)
+		option.name="LabMovement%d" % side
+		option.item_selected.connect(set_lab_movement.bind(side))
 	lab_details(lab_left,330)
 	lab_details(lab_right,656)
 	button("Начать проверку",407,626,466,62,start_lab,true,25)
 	caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
+
+func set_lab_movement(index,side):
+	if page!="lab_picker":return
+	var id=lab_left if side==0 else lab_right
+	lab_movement[side]=Game.MovementRules.normalize(Game.MovementRules.TACTICS.keys()[index],game.db[id])
 
 func start_lab():
 	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
@@ -1237,8 +1276,8 @@ func start_lab():
 	game=Game.new(2,Game.MODE_LAB)
 	game.phase=Game.BATTLE
 	game.rng.seed=1
-	game.spawn(lab_left,0,Vector2(0,4))
-	game.spawn(lab_right,1,Vector2(0,-4))
+	game.spawn(lab_left,0,Vector2(0,4),"nearest",true,lab_movement[0])
+	game.spawn(lab_right,1,Vector2(0,-4),"nearest",true,lab_movement[1])
 	show_fight()
 
 func lab_battle_controls():

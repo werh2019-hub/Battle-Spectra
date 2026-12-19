@@ -13,6 +13,7 @@ var swamp:Node3D
 const SurvivalArt=preload("res://survival_art.gd")
 var mats = {}
 var tiles = []
+var order_marker:MeshInstance3D
 var models = []
 var rng = RandomNumberGenerator.new()
 var effects = []
@@ -101,6 +102,7 @@ func set_location(game):
 	landscape.visible=not wet
 
 func clear():
+	order_marker=null
 	if swamp!=null:swamp.visible=false
 	landscape.visible=true
 	showcase.clear()
@@ -227,6 +229,43 @@ func deploy(game,selected):
 		if game.board[i]:
 			figure(game.board[i].id,p).rotation.y = -0.5
 
+	if selected>=0 and game.board[selected]!=null:
+		show_order(game.cell_pos(selected),game.get_movement_tactic(game.board[selected]))
+
+func show_order(position_on_board,tactic):
+	if is_instance_valid(order_marker):
+		order_marker.hide()
+		order_marker.queue_free()
+	var builder=LowpolyBuilder.new()
+	var base=Vector3(position_on_board.x,0.08,position_on_board.y)
+	var color="a1ebff"
+	if tactic=="hold":
+		builder.ring(base,0.55,color)
+	elif tactic=="kite":
+		builder.ring(base,0.55,color)
+		for height in [0.83,1.08]:
+			order_segment(builder,base+Vector3(-0.25,0,-height),base+Vector3(0.25,0,-height),color)
+	else:
+		var lateral=0.0
+		if tactic=="flank_left":lateral=-1.05
+		if tactic=="flank_right":lateral=1.05
+		var curve=Curve3D.new()
+		curve.add_point(base+Vector3(0,0,-0.5),Vector3.ZERO,Vector3(lateral*0.55,0,-0.36))
+		curve.add_point(base+Vector3(lateral,0,-1.85),Vector3(0,0,0.66))
+		for distance in range(0,int(curve.get_baked_length()*100)-12,23):
+			order_segment(builder,curve.sample_baked(distance/100.0),curve.sample_baked((distance+12)/100.0),color)
+		var tip=curve.sample_baked(curve.get_baked_length())
+		var back=(curve.sample_baked(curve.get_baked_length()-0.25)-tip).normalized()
+		for angle in [-0.55,0.55]:
+			order_segment(builder,tip,tip+back.rotated(Vector3.UP,angle)*0.28,color)
+	order_marker=builder.finish(pieces)
+	order_marker.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+
+func order_segment(builder,from,to,color):
+	var width=Vector3.UP.cross(to-from).normalized()*0.03
+	builder.quad(from+width,to+width,to-width,from-width,color)
+
+
 func battle_view():
 	clear()
 	view_center=Vector3(0,0.9,0)
@@ -305,7 +344,7 @@ func update_fight(game):
 		var desired_angle = m.rotation.y
 		if velocity.length_squared()>0.000001:
 			desired_angle = atan2(velocity.x,velocity.y)
-		if a.aim != null and a.hit>0:
+		if a.aim != null and (a.hit>0 or a.move_state=="holding"):
 			var aim_direction = a.pos.direction_to(a.aim)
 			desired_angle = atan2(aim_direction.x,aim_direction.y)
 		m.rotation.y = lerp_angle(m.rotation.y,desired_angle,smooth)
