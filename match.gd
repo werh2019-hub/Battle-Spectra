@@ -202,6 +202,9 @@ func opposition():
 	if final_round():
 		return rules.finalArmy.duplicate()
 	var entry = survival.waves[wave-1] if survival else rules.waves[mini(wave, rules.waves.size()) - 1]
+	return wave_roster(entry)
+
+func wave_roster(entry):
 	var army = []
 	for n in int(entry.count):
 		army.append(entry.id)

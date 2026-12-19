@@ -50,6 +50,8 @@ var portrait_cache={}
 var page = ""
 var bot_selected_side=-1
 var bot_difficulty=0
+var wave_panel
+var wave_details=[]
 var lab_active=false
 var lab_saved_game
 var lab_left="bones"
@@ -104,6 +106,8 @@ func reset(screen):
 		hud.remove_child(child)
 		child.queue_free()
 	buttons.clear()
+	wave_panel=null
+	wave_details.clear()
 	hp_bars.clear()
 	inspected_actor=null
 	fight_inspector=null
@@ -600,6 +604,9 @@ func draw_board(note=""):
 	undo.disabled=game.preparation_undo.is_empty()
 	undo.tooltip_text="Отмена доступна до ручного изменения армии или начала боя."
 	button("Начать бой",1122,638,134,64,start_battle,true,17)
+	if game.mode==Game.MODE_SURVIVAL:
+		button("Следующий противник",924,589,332,42,toggle_wave_preview,false,16)
+		hint.size.x=880
 	update_clock()
 
 func scroll_text(text,x,y,w,h):
@@ -1073,6 +1080,103 @@ func update_clock():
 		if game.survival and game.survival.bonus:
 			survival_status.text="Троллей убито: %d · +%d зол." % [game.survival.kills,game.kill_gold]
 
+func toggle_wave_preview():
+	if page!="setup" or game.mode!=Game.MODE_SURVIVAL:return
+	if is_instance_valid(wave_panel):
+		wave_panel.visible=not wave_panel.visible
+	else:
+		show_wave_preview(game.survival.encounter_preview(game),Rect2(18,96,855,478),true)
+
+func show_wave_preview(encounter,box,can_close=false):
+	wave_panel=panel(box.position.x,box.position.y,box.size.x,box.size.y,"132532","a78753")
+	wave_panel.name="WavePreview"
+	wave_panel.mouse_filter=Control.MOUSE_FILTER_STOP
+	wave_panel.z_index=1
+	var title="Повтор волны" if encounter.repeat else "Следующая волна"
+	var details="Волна %d / %d · %s" % [encounter.wave,game.survival.waves.size(),encounter.location]
+	if encounter.bonus:
+		title="Бонус · Бесконечный натиск"
+		details="%s · Тролли идут группами, жизни не тратятся." % encounter.location
+	var x=box.position.x
+	var y=box.position.y
+	var w=box.size.x
+	preview_child(caption(title,x+18,y+12,w-142,34,25,GOLD,0,serif))
+	preview_child(caption(details,x+18,y+48,w-36,28,16,DIM))
+	if can_close:
+		preview_child(button("Закрыть",x+w-123,y+12,105,38,toggle_wave_preview,false,15))
+	var names={}
+	for id in encounter.counts:
+		var d=game.db[id]
+		var count=encounter.counts[id]
+		names[id]=("БОСС · " if d.get("boss",false) else "")+d.name+(" × %d" % count if count>=0 else " · без общего лимита")
+	var ids=names.keys()
+	var select_enemy=tactic_options("WaveEnemy",names,ids[0],x+18,y+85,w-36)
+	preview_child(select_enemy)
+	select_enemy.item_selected.connect(func(index):show_wave_enemy(ids[index],box))
+	show_wave_enemy(ids[0],box)
+
+func preview_child(control):
+	control.reparent(wave_panel)
+	return control
+
+func show_wave_enemy(id,box):
+	for control in wave_details:
+		wave_panel.remove_child(control)
+		control.queue_free()
+	wave_details.clear()
+	var d=game.db[id]
+	var x=box.position.x
+	var y=box.position.y
+	var w=box.size.x
+	var picture=TextureRect.new()
+	picture.name="EnemyPortrait"
+	picture.texture=portrait(id)
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	wave_details.append(preview_child(place(picture,x+20,y+146,147,153)))
+	var damage_type="Магическая" if d.get("magic",false) else "Физическая"
+	var attack_range="дальний бой" if d.range>3 else "ближний бой"
+	var stats="%s атака · %s\nHP %s   ·   Урон %s   ·   Защита %s\n%s атак/с   ·   %s м/с   ·   Дальность %s м" % [
+		damage_type,attack_range,combat_number(d.hp),combat_number(d.damage),combat_number(d.armor),
+		combat_number(d.rate),combat_number(d.speed),combat_number(d.range)]
+	if d.has("maxMana"):stats+="\n"+mana_stats(d)
+	if d.has("regen"):stats+="\nРегенерация здоровья: %s HP/с" % combat_number(d.regen)
+	var summary=caption(stats,x+178,y+139,w-196,122,18,TEXT)
+	summary.name="EnemyStats"
+	wave_details.append(preview_child(summary))
+	var details=scroll_text(wave_enemy_abilities(d),x+178,y+269,w-196,box.size.y-282)
+	details.name="EnemyAbilities"
+	wave_details.append(preview_child(details))
+
+func wave_enemy_abilities(d):
+	var cfg=game.rules.enemyAbilities.get(d.id,{})
+	var detail=""
+	match d.id:
+		"boar":
+			detail="Таран\nПодготовка %s с, разгон до %s м/с. При столкновении — %s урона и оглушение на %s с, которое замедляет атаки втрое." % [cfg.windup,cfg.speed,cfg.damage,cfg.stun]
+		"wolf":
+			detail="Вой стаи\nДальность %s м. Удваивает скорость на %s с. Один раз за бой призывает %d волчат." % [cfg.range,cfg.duration,cfg.summons]
+		"spider":
+			detail="Паутина\nУдерживает цель %s с на расстоянии до %s м. Нежить и духи невосприимчивы." % [cfg.duration,cfg.range]
+		"bear":
+			detail="Рёв вожака\nВ радиусе %s м наносит %s урона и оглушает на %s с. Союзники рядом получают +%s к урону на %s с." % [cfg.radius,cfg.damage,cfg.stun,cfg.bonusDamage,cfg.buffDuration]
+		"wood":
+			detail="Корни и исцеление\nУдерживает цель %s с и наносит %s урона/с. Лечит союзников на %s HP в радиусе %s м. Нежить и духи не попадают в корни." % [cfg.duration,cfg.dps,cfg.heal,cfg.radius]
+		"undead":
+			detail="Проклятие и воскрешение\nНа %s с снижает урон цели на %d%% и защиту на %s. Нежить невосприимчива. Воскрешает союзника с %d%% HP, кроме боссов и уже воскрешённых." % [cfg.duration,roundi((1.0-cfg.damageMultiplier)*100),cfg.armorReduction,roundi(cfg.reviveFraction*100)]
+		"ogre":
+			detail="Боевая ярость\nУдар на %s урона отбрасывает цель. На %s с даёт +%s урона и снижает входящий физический урон от атак на %d%%." % [cfg.damage,cfg.duration,cfg.bonusDamage,roundi(cfg.resistance*100)]
+		"harpy":
+			detail="Пикирование\nЛетает и недоступна ближнему бою. Пикирует на дальние ряды и наносит %s урона." % cfg.damage
+		"dragon":
+			detail="Огненное дыхание\nНаносит %s урона в конусе дальностью %s м и взлетает на %s с. В воздухе доступен дальним атакам." % [cfg.damage,cfg.range,cfg.duration]
+	if detail.is_empty():return ability_text(d.id)
+	var description=ability_annotation(d,d.id,detail)
+	if d.id=="spider":
+		description+="\n\nЯдовитый укус · пассивная\n%s урона/с в течение %s с." % [combat_number(cfg.poisonDps),cfg.poisonDuration]
+	return description
+
 func survival_result():
 	reset("result")
 	var run=game.survival
@@ -1080,25 +1184,29 @@ func survival_result():
 	var headline="Победа" if game.won else "Поражение"
 	var action="Следующая волна" if game.won else "Повторить волну"
 	var detail="Жизни: %d / %d" % [run.lives,run.cfg.lives]
-	if run.ended():
+	var encounter=run.encounter_preview(game,true)
+	if encounter.is_empty():
 		headline="Выживание пройдено" if run.cleared else "Жизни закончились"
 		action="В главное меню"
 	elif run.bonus:
 		title="Бесконечный натиск"
 		headline="Натиск завершён"
-		detail="Убито троллей: %d · Жизнь не потеряна" % run.kills
-		action="К волне %d" % (game.wave+1)
-	elif game.won and game.wave==run.cfg.bonus.after:
-		action="Бонус · Бесконечный натиск"
-		detail="Сражайся за золото без риска потерять жизнь"
+		detail="Троллей убито: %d · Жизни: %d / %d" % [run.kills,run.lives,run.cfg.lives]
+		action="К волне %d" % encounter.wave
+	elif encounter.bonus:
+		action="Начать бонусный натиск"
 	panel(0,0,1280,720,"0a172674","0a172674",0)
-	panel(310,158,660,404,INK,"d2b178",14)
-	caption(title,330,186,620,42,22,DIM,1)
-	caption(headline,330,231,620,74,40,GOLD,1,serif)
-	caption(detail,330,305,620,42,21,TEXT,1)
-	caption("За бой: +%d · За убийства: +%d" % [game.reward,game.kill_gold],330,355,620,38,21,TEXT,1)
-	caption("Всего золота: %d" % game.gold,330,395,620,38,22,GOLD,1,bold)
-	button(action,390,461,500,63,proceed,true,22)
+	var x=310 if encounter.is_empty() else 22
+	var w=660 if encounter.is_empty() else 430
+	panel(x,145,w,430,INK,"d2b178",14)
+	caption(title,x+10,176,w-20,44,19,DIM,1)
+	caption(headline,x+10,223,w-20,72,32,GOLD,1,serif)
+	caption(detail,x+10,305,w-20,42,19,TEXT,1)
+	caption("За бой: +%d · За убийства: +%d" % [game.reward,game.kill_gold],x+10,355,w-20,38,19,TEXT,1)
+	caption("Всего золота: %d" % game.gold,x+10,395,w-20,38,20,GOLD,1,bold)
+	button(action,x+18,483,w-36,61,proceed,true,20)
+	if not encounter.is_empty():show_wave_preview(encounter,Rect2(466,75,792,562))
+
 
 func result():
 	if game.survival:

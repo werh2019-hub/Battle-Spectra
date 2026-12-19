@@ -67,14 +67,33 @@ func finish(g):
 		cleared=g.won and g.wave==waves.size()
 	g.gold+=g.reward
 
+# One transition for both the results preview and actual progression.
+func next_encounter(g):
+	if ended():return {}
+	if bonus:return {"wave":g.wave+1,"bonus":false,"repeat":false}
+	if not g.won:return {"wave":g.wave,"bonus":false,"repeat":true}
+	if g.wave==cfg.bonus.after and not bonus_done:
+		return {"wave":g.wave,"bonus":true,"repeat":false}
+	return {"wave":g.wave+1,"bonus":false,"repeat":false}
+
+func encounter_preview(g,after_result=false):
+	var encounter=next_encounter(g) if after_result else {"wave":g.wave,"bonus":bonus,"repeat":false}
+	if encounter.is_empty():return encounter
+	var counts={}
+	if encounter.bonus:
+		counts[cfg.bonus.id]=-1
+	else:
+		for id in g.wave_roster(waves[encounter.wave-1]):
+			counts[id]=counts.get(id,0)+1
+	encounter.counts=counts
+	encounter.location=location(encounter.wave).name
+	return encounter
+
 func advance(g):
-	if bonus:
-		bonus=false
-		g.wave+=1
-	elif g.won:
-		if g.wave==cfg.bonus.after and not bonus_done:
-			bonus=true
-		else:g.wave+=1
+	var next=next_encounter(g)
+	if next.is_empty():return
+	g.wave=next.wave
+	bonus=next.bonus
 
 # Reuse indices and the matching visual nodes. Never redirect a projectile in flight.
 func reusable(g,id,side):
