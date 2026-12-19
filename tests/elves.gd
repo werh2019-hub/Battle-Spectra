@@ -162,8 +162,8 @@ func run():
   g.resolve_strike(a,b)
   check(b.hp<hp_before,"magic bypass dodge")
  # All 16 faction pairings, actual 11-round series; the same purchasing API.
- for own in 4:
-  for enemy in 4:
+ for own in Game.FactionRules.playable():
+  for enemy in Game.FactionRules.playable():
    g=Game.new(own,Game.MODE_DUEL,enemy,832+own)
    check(g.bot_faction==enemy,"bot supports fourth faction")
    for round_number in range(1,12):

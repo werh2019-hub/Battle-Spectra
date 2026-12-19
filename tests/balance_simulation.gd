@@ -12,8 +12,8 @@ func run():
  var out=[]
  var number=0
  for mode in [Game.MODE_PVE,Game.MODE_DUEL]:
-  for side in 4:
-   for enemy in (range(4) if mode==Game.MODE_DUEL else [-1]):
+  for side in Game.FactionRules.playable():
+   for enemy in (Game.FactionRules.playable() if mode==Game.MODE_DUEL else [-1]):
     for seed_value in SEEDS:
      number+=1
      var g=Game.new(side,mode,enemy,seed_value+313)

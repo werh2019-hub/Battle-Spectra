@@ -236,14 +236,29 @@ func choose(match_mode=Game.MODE_PVE):
 	caption("Выбери фракцию",269,169,430 if duel else 743,48,23,DIM,1)
 	if duel:
 		var opponent=OptionButton.new()
-		for title in ["Бот: случайная фракция","Бот: Люди","Бот: Орки","Бот: Нежить","Бот: Эльфы"]:opponent.add_item(title)
-		opponent.selected=bot_selected_side+1
+		var sides=[-1]
+		opponent.add_item("Бот: случайная фракция")
+		for side in FactionRules.playable():
+			sides.append(side)
+			opponent.add_item("Бот: "+FACTIONS[side])
+		if not sides.has(bot_selected_side):bot_selected_side=-1
+		opponent.selected=sides.find(bot_selected_side)
 		opponent.add_theme_font_size_override("font_size",17)
-		opponent.item_selected.connect(func(index):bot_selected_side=index-1)
+		opponent.item_selected.connect(func(index):bot_selected_side=sides[index])
 		place(opponent,733,174,278,42)
 	var desc = ["Налогообложение\n+10 золота за раунд\nПобеда: 40\nПоражение: 30","Жажда битвы\nHP ниже 50%:\n+25% к скорости\nатаки","Мёртвое тело\nИммунитет\nк негативным\nэффектам","Лесная грация\nУклонение 15%\nот обычных\nфизических атак"]
 	for i in FACTIONS.size():
 		var x = 263+192*i
+		if not FactionRules.allowed(i):
+			panel(x,248,181,218,"0b1420","344351")
+			caption(FACTIONS[i],x,262,181,38,23,DIM,1,serif)
+			var lock=Control.new()
+			lock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			lock.draw.connect(draw_lock.bind(lock))
+			place(lock,x+70,307,40,44)
+			caption("В разработке",x,353,181,36,19,GOLD,1,bold)
+			button("Древо развития",x+9,397,163,50,roster.bind(i),false,16)
+			continue
 		panel(x,248,181,218,"192c39","43626a")
 		caption(desc[i],x+6,267,169,100,16,TEXT,1)
 		button(FACTIONS[i],x+9,379,163,65,begin.bind(i,match_mode),true,24)
@@ -398,7 +413,15 @@ func music_credits():
 	var credits = scroll_text(get_node("/root/AudioManager").credits_text(),267,169,740,350)
 	credits.add_theme_font_size_override("normal_font_size",18)
 
+func draw_lock(icon):
+	icon.draw_arc(Vector2(20,18),10,PI,TAU,24,Color(GOLD),4,true)
+	for x in [8,28]:icon.draw_rect(Rect2(x,18,4,5),Color(GOLD))
+	icon.draw_rect(Rect2(4,22,32,21),Color(GOLD))
+	icon.draw_circle(Vector2(20,30),3,Color(INK))
+	icon.draw_rect(Rect2(18,30,4,8),Color(INK))
+
 func begin(side,match_mode=Game.MODE_PVE):
+	if not FactionRules.allowed(side):return
 	game = Game.new(side,match_mode,bot_selected_side)
 	setup()
 
@@ -844,6 +867,7 @@ func open_lab():
 	lab_picker()
 
 func lab_select(id,side):
+	if not game.lab_allowed(id):return
 	if side==0:
 		lab_left=id
 	else:
@@ -862,6 +886,7 @@ func lab_selector(side):
 	var filter=OptionButton.new()
 	for text in ["Все юниты","Люди","Орки","Нежить","Эльфы","Существа и боссы"]:
 		filter.add_item(text)
+	for i in FACTIONS.size():filter.set_item_disabled(i+1,not FactionRules.allowed(i))
 	filter.selected=lab_filters[side]
 	filter.add_theme_font_size_override("font_size",19)
 	place(filter,x+14,168,262,42)
@@ -872,6 +897,7 @@ func lab_selector(side):
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	for d in game.rules.units:
+		if not game.lab_allowed(d.id):continue
 		if lab_filters[side]>0 and d.faction!=lab_filters[side]-1:
 			continue
 		var entry=Button.new()
@@ -922,6 +948,7 @@ func lab_picker():
 	caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
 
 func start_lab():
+	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
 	lab_paused=false
 	game=Game.new()
 	game.phase=Game.BATTLE

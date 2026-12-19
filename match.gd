@@ -52,7 +52,7 @@ var combat_totals=[{"attack":0.0,"ability":0.0,"heal":0.0},{"attack":0.0,"abilit
 func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 	for unit in rules.units:
 		db[unit.id] = unit
-	faction = side
+	faction = side if FactionRules.allowed(side) else -1
 	gold = int(rules.start)
 	remaining = rules.prepare
 	board.resize(40)
@@ -61,7 +61,8 @@ func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 		duel_seed=seed_value if seed_value!=0 else randi()
 		var faction_rng=RandomNumberGenerator.new()
 		faction_rng.seed=duel_seed
-		bot_faction=opponent_faction if opponent_faction>=0 and opponent_faction<FactionRules.PLAYABLE_COUNT else faction_rng.randi_range(0,FactionRules.PLAYABLE_COUNT-1)
+		bot_faction=FactionRules.opponent(opponent_faction,faction_rng)
+		if bot_faction<0:return
 		bot=get_script().new(bot_faction)
 		prepare_bot()
 
@@ -74,7 +75,12 @@ func prepare_bot():
 func final_round():
 	return round_no > rules.rounds
 
+func lab_allowed(id):
+	var unit=db.get(id)
+	return unit!=null and (unit.faction==FactionRules.CREATURES or FactionRules.allowed(int(unit.faction)))
+
 func buy(cell, id):
+	if not FactionRules.allowed(faction):return false
 	var d = db.get(id)
 	if phase != PREP or cell < 0 or cell >= 40 or board[cell] or not d:
 		return false
@@ -156,7 +162,7 @@ func spawn(id, side, pos, weakest = false,bounty_eligible=true):
 	return a
 
 func start():
-	if phase != PREP:
+	if phase != PREP or not FactionRules.allowed(faction):
 		return
 	rng.seed = round_no * 713 + wave
 	phase = BATTLE

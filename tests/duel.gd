@@ -19,8 +19,8 @@ func army_value(agent):
   if slot!=null:total+=cost(agent,slot.id)
  return total
 func run():
- for own in 3:
-  for enemy in 3:
+ for own in Game.FactionRules.playable():
+  for enemy in Game.FactionRules.playable():
    var g=Game.new(own,Game.MODE_DUEL,enemy,5321)
    check(g.bot_faction==enemy and g.bot.faction==enemy,"bot faction selected")
    check(g.gold==60 and g.bot.gold>=0,"same starting budget")
@@ -32,7 +32,7 @@ func run():
    check(g.opposition()==before and g.bot.gold==gold,"no shopping twice on redraw")
    var bot_budget=60
    var player_budget=60
-   var root="farmer" if own==0 else ("orc" if own==1 else "bones")
+   var root=["farmer","orc","bones","elf_scout"][own]
    check(g.buy(0,root),"player buys own units")
    var upgraded=false
    for round_number in range(1,12):

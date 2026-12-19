@@ -1,5 +1,22 @@
 extends RefCounted
+# Stable IDs for people, orcs, undead and elves. Keep locked entries in the tree.
+const AVAILABLE=[true,false,true,true]
 const PLAYABLE_COUNT=4
+
+static func allowed(side:int)->bool:
+	return side>=0 and side<AVAILABLE.size() and AVAILABLE[side]
+
+static func playable()->Array[int]:
+	var ids:Array[int]=[]
+	for side in AVAILABLE.size():
+		if allowed(side):ids.append(side)
+	return ids
+
+static func opponent(requested:int,rng:RandomNumberGenerator)->int:
+	if allowed(requested):return requested
+	var ids=playable()
+	return ids[rng.randi_range(0,ids.size()-1)] if not ids.is_empty() else -1
+
 const CREATURES=4
 const NAMES=["Налогообложение","Жажда битвы","Мёртвое тело","Лесная грация"]
 const DESCRIPTIONS=[

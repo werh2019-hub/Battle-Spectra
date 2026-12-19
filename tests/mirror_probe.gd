@@ -1,6 +1,10 @@
 extends SceneTree
 const Game=preload("res://match.gd")
 func _initialize():
+ if not Game.FactionRules.allowed(1):
+  print("Orc mirror probe skipped: faction locked")
+  quit()
+  return
  for count in [1,4,8,16]:
   for reverse_order in [false,true]:
    var g=Game.new(1,Game.MODE_DUEL,1,1)

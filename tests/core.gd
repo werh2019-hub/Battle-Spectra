@@ -26,11 +26,11 @@ func _initialize():
 	check(not g.won and g.gold == g.rules.start + g.rules.loss,"loss")
 	g.next_round()
 	check(g.wave == 1 and g.round_no == 2,"retry")
-	for f in 3:
+	for f in Game.FactionRules.playable():
 		g = Game.new(f)
 		for r in 11:
 			for i in 40:
-				g.buy(i,["farmer","orc","bones"][f])
+				g.buy(i,["farmer","orc","bones","elf_scout"][f])
 			g.arrange()
 			g.start()
 			var w = g.wave
