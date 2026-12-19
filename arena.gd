@@ -23,7 +23,6 @@ var showcase=[]
 var view_center=Vector3(0,0.9,0)
 var view_size=18.8
 var target_center=Vector3(0,0.9,0)
-var target_size=18.8
 
 func _ready():
 	add_child(ability_fx)
@@ -197,7 +196,6 @@ func battle_view():
 	clear()
 	view_center=Vector3(0,0.9,0)
 	view_size=18.8
-	target_size=view_size
 	target_center=view_center
 	focus(view_center,view_size,33)
 	follow_battle=true
@@ -211,14 +209,15 @@ func update_fight(game):
 			high=high.max(a.pos)
 	if low.x<INF:
 		target_center=Vector3(clampf((low.x+high.x)*0.5,-1.5,1.5),0.9,(low.y+high.y)*0.5)
-		# Leave room for the top bar and combat log while the lines approach.
-		var depth=(high.y-low.y)*sin(deg_to_rad(33))
-		var width=(high.x-low.x)/camera.get_viewport().get_visible_rect().size.aspect()
-		target_size=maxf(10.0,maxf(width+2.8,(depth+3.4)/0.68))
+		# Fit the starting ranks once. Track movement without zooming as armies close.
+		var first_frame=models.is_empty() and follow_battle
+		if first_frame:
+			var depth=(high.y-low.y)*sin(deg_to_rad(33))
+			var width=(high.x-low.x)/camera.get_viewport().get_visible_rect().size.aspect()
+			view_size=maxf(10.0,maxf(width+2.8,(depth+3.4)/0.68))
 		# Center the formation in the visible area between y=84 and y=590.
-		target_center.z+=target_size*(23.0/720.0)/sin(deg_to_rad(33))
-		if models.is_empty() and follow_battle:
-			view_size=target_size
+		target_center.z+=view_size*(23.0/720.0)/sin(deg_to_rad(33))
+		if first_frame:
 			view_center=target_center
 			focus(view_center,view_size,33)
 	while models.size() < game.actors.size():
@@ -332,7 +331,6 @@ func _process(dt):
 	if follow_battle:
 		var blend=1-exp(-1.6*dt)
 		view_center=view_center.lerp(target_center,blend)
-		view_size=lerpf(view_size,target_size,blend)
 		focus(view_center,view_size,33)
 	ability_fx.speed=playback_speed
 	scene_time += dt*playback_speed
