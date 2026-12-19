@@ -142,7 +142,7 @@ static func cast(g,a):
 static func advance_dash(g,a):
  if "shadow_step" not in a.d.skills:return false
  if a.dash_left<=0 and g.can_use_ability(a,"shadow_step") and a.stun<=0 and a.daze<=0 and a.fear<=0 and a.root<=0:
-  var b=g.target(a)
+  var b=g.target(a,true)
   if b!=null and b.flight<=0 and a.pos.distance_to(b.pos)<=a.d.range+4.0 and g.activate_ability(a,"shadow_step"):
    a.dash_target=b.actor_id
    a.dash_left=4.0

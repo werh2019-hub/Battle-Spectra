@@ -98,7 +98,7 @@ func buy(cell, id):
 	if not d.shop or d.faction != faction or d.cost > gold:
 		return false
 	if not army_limit_available(id):return false
-	board[cell] = {"id":id, "weakest":false}
+	board[cell] = {"id":id, "targetPriority":"nearest"}
 	gold -= int(d.cost)
 	return true
 
@@ -164,10 +164,10 @@ func spawn_slot(id,side,bounty_eligible):
 				return -2
 	return -1
 
-func spawn(id, side, pos, weakest = false,bounty_eligible=true):
+func spawn(id, side, pos, priority = "nearest",bounty_eligible=true):
 	var slot=spawn_slot(id,side,bounty_eligible)
 	if slot==-2:return null
-	var a = {"actor_id":actors.size(), "d":db[id], "side":side, "pos":pos, "previous_pos":pos, "hp":db[id].hp, "weakest":weakest,
+	var a = {"actor_id":actors.size(), "d":db[id], "side":side, "pos":pos, "previous_pos":pos, "hp":db[id].hp, "targetPriority":normalize_target_priority(priority),
 		"chill":0.0, "frost":0.0, "cast_left":0.0, "summon_cool":0.0, "daze":0.0, "charging":0, "charge_left":0.0, "charge_speed":0.0, "charge_target":-1, "charge_direction":Vector2.ZERO, "push_velocity":Vector2.ZERO, "cool":0.0, "hit":0.0, "split":false, "rage":0.0, "ability":0.0, "pulse":1.0,
 		"curse":0.0, "stacks":0, "fear":0.0, "shout":0.0, "control":0.0, "aim":null, "fx":"", "fx_time":0.0, "root":0.0, "stun":0.0, "poison":0.0, "poison_dps":0.0, "roots":0.0, "root_dps":0.0, "weaken":0.0, "buff":0.0, "bonus":0.0, "flight":0.0, "summoned":false, "revived":false}
 	if a.d.has("maxMana"):a.mana=float(a.d.maxMana)
@@ -217,13 +217,13 @@ func start():
 	drawn=false
 	for i in 40:
 		if board[i]:
-			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,board[i].weakest).board_unit=true
+			spawn(board[i].id,0,cell_pos(i)+DEPLOY_OFFSET,get_target_priority(board[i])).board_unit=true
 	if survival:survival.start(self)
 	if mode==MODE_DUEL:
 		for i in 40:
 			if bot.board[i]:
 				var p=cell_pos(i)+DEPLOY_OFFSET
-				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),bot.board[i].weakest)
+				spawn(bot.board[i].id,1,Vector2(p.x,-p.y),get_target_priority(bot.board[i]))
 	else:
 		var army = opposition()
 		for i in army.size():
@@ -257,18 +257,57 @@ func next_round():
 static func team(a):
 	return 1-a.side if a.control > 0 else a.side
 
-func target(a):
-	var best = null
-	var cost = INF
+const TARGET_PRIORITIES={
+	"nearest":"Ближайшая",
+	"weakest":"Слабейшая",
+	"strongest":"Сильнейшая",
+	"melee":"Ближний бой",
+	"ranged":"Дальний бой",
+}
+
+static func normalize_target_priority(priority):
+	if priority is bool:return "weakest" if priority else "nearest"
+	return priority if TARGET_PRIORITIES.has(priority) else "nearest"
+
+static func get_target_priority(unit):
+	return normalize_target_priority(unit.get("targetPriority",unit.get("weakest",false)))
+
+func set_target_priority(cell,priority):
+	if phase!=PREP or cell<0 or cell>=board.size() or board[cell]==null:return false
+	if not TARGET_PRIORITIES.has(priority):return false
+	board[cell].targetPriority=priority
+	board[cell].erase("weakest")
+	return true
+
+func target(a,for_ability=false):
+	var priority="nearest" if for_ability else get_target_priority(a)
+	var best=null
+	var best_score=INF
+	var best_distance=INF
+	var best_committed=true
 	for b in actors:
-		if b.hp <= 0 or b.get("invisible",0)>0 or team(b) == team(a) or (b.flight > 0 and a.d.range <= 3):
+		if b.hp<=0 or b.get("invisible",0)>0 or team(b)==team(a) or (b.flight>0 and a.d.range<=3):
 			continue
-		var score = b.hp if a.weakest else a.pos.distance_squared_to(b.pos)
-		if incoming_damage.get(b.actor_id,0.0)>=b.hp:
-			score+=10000.0
-		if score < cost:
-			best = b
-			cost = score
+		var distance=a.pos.distance_squared_to(b.pos)
+		var committed=incoming_damage.get(b.actor_id,0.0)>=b.hp
+		var score=distance
+		match priority:
+			"weakest":score=b.hp
+			"strongest":score=-b.d.hp
+			"melee":score=0 if b.d.range<=3 else 1
+			"ranged":score=0 if b.d.range>3 else 1
+		if priority=="nearest":
+			# Preserve the original soft penalty for the default and ability targeting.
+			if committed:score+=10000.0
+		elif best!=null and committed!=best_committed:
+			# Prefer targets that are not already covered by lethal incoming damage.
+			if committed:continue
+			best_score=INF
+		if score<best_score or (score==best_score and distance<best_distance):
+			best=b
+			best_score=score
+			best_distance=distance
+			best_committed=committed
 	return best
 
 func visual_attack(a,b,kind):
@@ -336,7 +375,7 @@ func advance_summoning(a):
 	if a.cast_left>0:
 		a.cast_left=maxf(0,a.cast_left-STEP)
 		if a.cast_left<=0.00001:
-			var enemy=target(a)
+			var enemy=target(a,true)
 			var forward=a.pos.direction_to(enemy.pos) if enemy!=null else Vector2(0,-1 if team(a)==0 else 1)
 			var lateral=Vector2(-forward.y,forward.x)
 			var spawned=0
@@ -354,7 +393,7 @@ func advance_summoning(a):
 				a.summon_cool=0.0
 		return true
 	if not can_use_ability(a,skill):return false
-	var enemy=target(a)
+	var enemy=target(a,true)
 	if enemy!=null and a.d.summonPool.any(func(unit_id):return spawn_slot(unit_id,team(a),false)!=-2) and activate_ability(a,skill):
 		for pending in pending_hits.duplicate():
 			if pending.a.actor_id==a.actor_id and not pending.launched:
@@ -370,7 +409,7 @@ func update_mist(a):
 	a.mist=elapsed+0.00001<a.get("mist_until",0.0)
 	if a.mist or not can_use_ability(a,"mist"):return
 	if a.hp>=a.d.hp*a.d.mistThreshold or a.stun>0 or a.daze>0 or a.fear>0:return
-	var enemy=target(a)
+	var enemy=target(a,true)
 	if enemy==null or enemy.pos.distance_to(a.pos)>a.d.mistRange or not activate_ability(a,"mist"):return
 	a.mist=true
 	a.mist_until=elapsed+a.d.mistDuration
@@ -804,11 +843,15 @@ func step():
 		if a.fear > 0 and a.daze<=0:
 			a.pos = (a.pos + b.pos.direction_to(a.pos)*a.d.speed*a.get("aura_move",1.0)*STEP).clamp(FIELD_MIN,FIELD_MAX)
 			continue
-		if a.daze<=0:
-			enemy_skills(a,b,dist)
+		var ability_target=b
+		if get_target_priority(a)!="nearest" and ("possess" in a.d.skills or "scream" in a.d.skills or "rage" in a.d.skills or int(a.d.faction)==FactionRules.CREATURES):
+			ability_target=target(a,true)
+		var ability_distance=a.pos.distance_to(ability_target.pos) if ability_target!=null else INF
+		if a.daze<=0 and ability_target!=null:
+			enemy_skills(a,ability_target,ability_distance)
 		if a.charging>0:
 			continue
-		skills(a,b,dist)
+		if ability_target!=null:skills(a,ability_target,ability_distance)
 		dist = a.pos.distance_to(b.pos)
 		if a.hp <= 0 or b.hp <= 0 or team(a) == team(b):
 			continue

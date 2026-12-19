@@ -87,7 +87,7 @@ static func cast(game,a):
 				game.ability_damage(a,enemies[i],8)
 				game.ability_visual("lightning",a,enemies[i])
 	if "water_ball" in skills and game.can_use_ability(a,"water_ball"):
-		var victim=game.target(a)
+		var victim=game.target(a,true)
 		if victim!=null and victim.pos.distance_to(a.pos)<=a.d.range and game.activate_ability(a,"water_ball"):
 			game.ability_visual("water_ball",a,victim,2.0)
 			game.pending_spells.append({"source":a,"target":victim,"position":victim.pos,"side":game.team(a),"due":game.elapsed+0.8})

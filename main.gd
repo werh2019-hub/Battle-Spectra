@@ -688,7 +688,7 @@ func ability_text(id):
 	return "\n\n".join(text) if text.size() else "Способностей нет."
 
 func card():
-	var slot = game.board[selected] if selected >= 0 else {"id":item,"weakest":false}
+	var slot = game.board[selected] if selected >= 0 else {"id":item}
 	var d = game.db[slot.id]
 	if game.faction == 2:
 		panel(902,101,356,468,"271e36","d4ad63")
@@ -699,7 +699,19 @@ func card():
 	scroll_text(info,920,204,320,body_height)
 	caption("Характеристики и способности ↕",920,204+body_height,320,17,13,DIM)
 	if selected >= 0:
-		button("Цель · " + ("слабейшая" if slot.weakest else "ближайшая"),920,518 if d.next.is_empty() else 369,320,49,tactics,false,18)
+		var y=518 if d.next.is_empty() else 369
+		caption("Тактика",920,y,89,44,17,GOLD)
+		var priority_menu=OptionButton.new()
+		priority_menu.name="TargetPriority"
+		priority_menu.add_theme_font_size_override("font_size",18)
+		var popup=priority_menu.get_popup()
+		popup.add_theme_font_size_override("font_size",21)
+		popup.add_theme_constant_override("v_separation",15)
+		var priorities=Game.TARGET_PRIORITIES.keys()
+		for priority in priorities:priority_menu.add_item(Game.TARGET_PRIORITIES[priority])
+		priority_menu.selected=priorities.find(game.get_target_priority(slot))
+		priority_menu.item_selected.connect(set_selected_priority.bind(selected,slot,priorities))
+		place(priority_menu,1010,y,230,44)
 		for i in d.next.size():
 			var u = game.db[d.next[i]]
 			button("%s    %d" % [u.name,u.cost],920,428+i*47,320,43,improve.bind(u.id),true,18)
@@ -739,9 +751,9 @@ func improve(id):
 	else:
 		hint.text = game.last_error if not game.last_error.is_empty() else "Недостаточно золота"
 
-func tactics():
-	game.board[selected].weakest = not game.board[selected].weakest
-	draw_board()
+func set_selected_priority(index,cell,slot,priorities):
+	if page=="setup" and selected==cell and is_same(game.board[cell],slot):
+		game.set_target_priority(cell,priorities[index])
 
 func auto_place():
 	game.arrange()
@@ -884,6 +896,7 @@ func update_fight_inspector():
 	var lines=PackedStringArray(["[b]%s[/b]" % d.name,"Здоровье: %s / %s" % [combat_number(maxf(0,a.hp)),combat_number(d.hp)]])
 	if a.has("mana"):
 		lines.append("Мана: %s / %s · +%s/с" % [combat_number(a.mana),combat_number(d.maxMana),combat_number(d.manaRegen)])
+	lines.append("Тактика · "+Game.TARGET_PRIORITIES[game.get_target_priority(a)])
 	var active=d.get("manaCosts",{}).keys()
 	if d.id=="boar":active.append("boar")
 	for id in active:
