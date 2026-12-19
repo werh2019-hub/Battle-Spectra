@@ -47,8 +47,6 @@ func run():
 	assert(app.game.final_round() and not app.game.won)
 	app.proceed()
 	app.queue_free()
-	for player in root.get_node("AudioManager").get_children():
-		if player is AudioStreamPlayer:player.stop()
-	await create_timer(0.3).timeout
+	await root.get_node("AudioManager").shutdown()
 	print("PASS survival UI, 20 waves, bonus reinforcements, locations and endings")
 	quit()

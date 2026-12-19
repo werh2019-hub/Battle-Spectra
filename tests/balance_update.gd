@@ -71,8 +71,7 @@ func run():
   await shot("crossbowman-battle")
  print("BALANCE UPDATE: all Low Poly, crossbow purchase/stats/armor bypass/projectile, zombie and 3m plague aura OK")
  app.queue_free()
- await process_frame
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()
 
 

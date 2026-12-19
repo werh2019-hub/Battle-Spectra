@@ -157,8 +157,6 @@ func run():
 	app.draw_fight()
 	check(m.visible and not m.has_meta("fall") and is_zero_approx(m.rotation.x),"revival")
 	app.queue_free()
-	for player in root.get_node("AudioManager").get_children():
-		if player is AudioStreamPlayer:player.stop()
-	await create_timer(0.3).timeout
+	await root.get_node("AudioManager").shutdown()
 	print("VAMPIRES ",checks," checks, ",failures," failures")
 	quit(int(failures>0))

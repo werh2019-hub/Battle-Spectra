@@ -47,8 +47,6 @@ func run():
 	app.lab_select("orc",1)
 	assert(app.lab_left!="orc" and app.lab_right!="orc" and app.game.lab_allowed("boar"))
 	app.queue_free()
-	for player in root.get_node("AudioManager").get_children():
-		if player is AudioStreamPlayer:player.stop()
-	await create_timer(0.3).timeout
+	await root.get_node("AudioManager").shutdown()
 	print("PASS faction access, tree, lab, duel, PvE, 10000 AI choices")
 	quit()

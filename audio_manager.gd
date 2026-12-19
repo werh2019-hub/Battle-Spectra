@@ -19,6 +19,7 @@ var slot_tracks=["",""]
 var current_stage=""
 var requested_stage=""
 var pending_stage=""
+var shutting_down=false
 var active=-1
 var transition:Tween
 var play_count=0
@@ -138,6 +139,7 @@ func _bookmark_active():
   bookmarks[current_stage]={"id":slot_tracks[active],"position":players[active].get_playback_position()}
 
 func play_stage(stage:String):
+ if shutting_down:return
  if not playlists.has(stage) or playlists[stage].is_empty():return
  requested_stage=stage
  if stage==current_stage:
@@ -210,6 +212,32 @@ func _release(index):
  slot_tracks[index]=""
  slot_stages[index]=""
 
+func shutdown():
+ if shutting_down:return
+ shutting_down=true
+ # A queued stage must not start while the audio thread drains the old streams.
+ if transition!=null and transition.is_valid():transition.kill()
+ transition=null
+ active=-1
+ pending_stage=""
+ requested_stage=""
+ current_stage=""
+ var playbacks=[]
+ for player in get_children():
+  if player is AudioStreamPlayer and player.has_stream_playback():
+   playbacks.append(weakref(player.get_stream_playback()))
+ for i in players.size():_release(i)
+ for child in get_children():
+  if child is AudioStreamPlayer and not players.has(child):
+   child.stop()
+   child.stream=null
+   child.queue_free()
+ # stop() is consumed asynchronously by the audio mixer.
+ var deadline=Time.get_ticks_msec()+1000
+ while playbacks.any(func(ref):return ref.get_ref()!=null) and Time.get_ticks_msec()<deadline:
+  await get_tree().process_frame
+ await get_tree().process_frame
+
 func _finish_transition():
  for i in 2:
   if i!=active:_release(i)
@@ -244,7 +272,7 @@ func _on_finished(index):
   _advance_playlist()
 
 func play_sfx(stream:AudioStream,gain:float=1.0):
- if stream==null:return
+ if shutting_down or stream==null:return
  var player=AudioStreamPlayer.new()
  player.bus="SFX"
  player.stream=stream

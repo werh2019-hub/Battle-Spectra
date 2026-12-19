@@ -58,6 +58,8 @@ var bold = preload("res://fonts/DejaVuSans.ttf")
 var save_path = "user://profile.cfg"
 
 func _ready():
+	get_tree().auto_accept_quit=false
+	get_window().close_requested.connect(leave)
 	add_child(world)
 	var layer = CanvasLayer.new()
 	add_child(layer)
@@ -252,7 +254,10 @@ func discord():
 		caption("Ссылка на Discord ещё не добавлена.",270,220,736,100,24,DIM,1)
 
 func leave():
+	var audio=get_node("/root/AudioManager")
+	if audio.shutting_down:return
 	save()
+	await audio.shutdown()
 	get_tree().quit()
 
 func dialog(title):

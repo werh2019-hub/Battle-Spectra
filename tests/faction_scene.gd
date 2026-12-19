@@ -72,8 +72,6 @@ func run():
 	app.unit_sheet("lich",2)
 	await shot("faction-lich-card")
 	app.queue_free()
-	for player in root.get_node("AudioManager").get_children():
-		if player is AudioStreamPlayer:player.stop()
-	await create_timer(0.3).timeout
+	await root.get_node("AudioManager").shutdown()
 	print("FACTION SCENE: portraits, shop, tree, lich card, summon models and VFX OK")
 	quit()
