@@ -178,7 +178,24 @@ func menu_scene():
 		showcase.append(m)
 	decor.finish(pieces)
 
-func duel_preview(left,right):
+func unit_figure(data,pos,side=0):
+	var model=figure(data.get("model",data.id),pos,side)
+	if data.has("model"):
+		SurvivalArt.monster_details(model,data.id)
+		model.scale=model.get_meta("base_scale",model.scale)
+	model.set_meta("unit_id",data.id)
+	return model
+
+func figure_bounds(model):
+	var bounds=AABB()
+	var first=true
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		var box=mesh.global_transform*mesh.get_aabb()
+		bounds=box if first else bounds.merge(box)
+		first=false
+	return bounds
+
+func duel_preview(left,right,db={}):
 	clear()
 	focus(Vector3(0,0.70,0),6.2,22)
 	for side in 2:
@@ -187,9 +204,14 @@ func duel_preview(left,right):
 		pedestal.tube(Vector3(x,0.03,0),Vector3(x,0.14,0),0.70,0.66,"586168",10)
 		pedestal.ring(Vector3(x,0.15,0),0.66,"84bab7" if side==0 else "c98573")
 		pedestal.finish(pieces)
-		var m=figure(left if side==0 else right,Vector2(x,0),side)
+		var id=left if side==0 else right
+		var data=db.get(id,{"id":id})
+		var m=unit_figure(data,Vector2(x,0),side)
 		m.position.y=0.18
 		m.scale*=0.50 if (left if side==0 else right)=="dragon" else (0.72 if (left if side==0 else right) in ["bear","ogre"] else 1.0)
+		if data.has("model"):
+			var bounds=figure_bounds(m)
+			m.scale*=minf(1.0,2.1/maxf(bounds.size.x,bounds.size.y))
 		m.set_meta("base_scale",m.scale)
 		m.rotation.y=0.40 if side==0 else -0.40
 		showcase.append(m)
@@ -235,9 +257,7 @@ func update_fight(game):
 			focus(view_center,view_size,33)
 	while models.size() < game.actors.size():
 		var a = game.actors[models.size()]
-		var model=figure(a.d.get("model",a.d.id),a.pos,a.side)
-		if a.d.has("model"):
-			SurvivalArt.monster_details(model,a.d.id)
+		var model=unit_figure(a.d,a.pos,a.side)
 		models.append(model)
 		models[-1].rotation.y=PI if a.side==0 else 0.0
 	ability_fx.consume(game,models)

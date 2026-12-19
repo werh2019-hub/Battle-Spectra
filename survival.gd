@@ -17,10 +17,15 @@ func _init(g):
 	lives=int(cfg.lives)
 	for entry in cfg.waves:
 		waves.append(g.rules.waves[int(entry.pve)-1] if entry.has("pve") else entry)
-	for id in cfg.monsters:
-		var data=cfg.monsters[id].duplicate(true)
+
+# The catalogue is available before entering a survival run.
+static func register_monsters(g):
+	var config=JSON.parse_string(FileAccess.get_file_as_string("res://Survival.json"))
+	for id in config.monsters:
+		var data=config.monsters[id].duplicate(true)
 		data.merge({"id":id,"faction":g.FactionRules.CREATURES,"shop":false,
-			"boss":cfg.bossRewards.has(id),"skills":[],"next":[]})
+			"boss":config.bossRewards.has(id),"skills":[],"next":[],"cost":0,
+			"description":"Противник режима выживания."})
 		g.db[id]=data
 
 func location(wave):

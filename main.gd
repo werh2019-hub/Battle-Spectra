@@ -11,6 +11,7 @@ const CARD_THEMES=[
 	{"base":"0d2217","panel":"193a24","edge":"c6ad58","title":"ЭЛЬФЫ · ЛЕСНАЯ ГРАЦИЯ"}
 ]
 const FACTIONS = ["Люди","Орки","Нежить","Эльфы"]
+const CREATURE_THEME={"base":"10252a","panel":"19383c","edge":"8eb6a2","title":"СУЩЕСТВА И БОССЫ"}
 const INK = "101d2a"
 const GOLD = "f1c573"
 const TEXT = "f2f2e7"
@@ -149,22 +150,24 @@ func button(s,x,y,w,h,action,active=false,px=21):
 	return place(b,x,y,w,h)
 
 # Render each procedural portrait once, independently of the battle camera.
-func vampire_portrait(id):
+func unit_portrait(id):
 	var view=SubViewport.new()
 	view.size=Vector2i(320,320)
 	view.transparent_bg=true
 	view.own_world_3d=true
 	view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	add_child(view)
-	var model=world.figure(id,Vector2.ZERO)
+	var model=world.unit_figure(game.db[id],Vector2.ZERO)
 	model.reparent(view,false)
 	model.rotation.y=-0.35
+	var bounds=world.figure_bounds(model)
+	var center=bounds.get_center()
 	var camera=Camera3D.new()
 	view.add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=2.55
-	camera.position=Vector3(0,1.55,5)
-	camera.look_at(Vector3(0,1.06,0))
+	camera.size=maxf(2.55,maxf(bounds.size.x,bounds.size.y)*1.25)
+	camera.position=center+Vector3(0,bounds.size.y*0.12,maxf(5,bounds.size.length()))
+	camera.look_at(center)
 	var light=DirectionalLight3D.new()
 	view.add_child(light)
 	light.rotation_degrees=Vector3(-42,-32,0)
@@ -178,8 +181,8 @@ func vampire_portrait(id):
 func portrait(id):
 	if portrait_cache.has(id):
 		return portrait_cache[id]
-	if id in ["vampire","high_vampire"]:
-		portrait_cache[id]=vampire_portrait(id)
+	if id in ["vampire","high_vampire"] or int(game.db[id].faction)==FactionRules.CREATURES:
+		portrait_cache[id]=unit_portrait(id)
 		return portrait_cache[id]
 	var path="res://art3d/"+id+".png"
 	if ResourceLoader.exists(path):
@@ -367,9 +370,13 @@ func roster(side):
 	panel(0,0,1280,720,INK,"b59155",0)
 	caption("Фракции · Древо улучшений",30,14,1000,70,37,GOLD,0,serif)
 	button("Главное меню",1030,24,222,50,menu,false,18)
-	for i in FACTIONS.size():
-		button(FACTIONS[i],30+i*307,105,296,58,roster.bind(i),side==i)
+	var categories=FACTIONS+["Существа и боссы"]
+	for i in categories.size():
+		button(categories[i],30+i*246,105,236,58,roster.bind(i),side==i,18)
 	panel(30,174,1220,78,"211d32","806e51")
+	if side==FactionRules.CREATURES:
+		creature_roster()
+		return
 	var faction_label=caption(FactionRules.trait_text(side),46,181,1188,64,18,GOLD)
 	faction_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var roots = []
@@ -391,6 +398,29 @@ func roster(side):
 		tree_branch(canvas,id,left,0,side)
 		left += tree_span(id)+28
 	caption("Сверху — базовые бойцы. Стрелки ведут к улучшениям. Нажми карточку для подробностей.",30,666,1220,36,18,DIM,1)
+
+func creature_roster():
+	caption("Существа волн и выживания · Нажми карточку, чтобы узнать способности или начать проверку.",46,181,1188,64,18,GOLD)
+	var scroll=ScrollContainer.new()
+	place(scroll,30,264,1220,393)
+	var grid=GridContainer.new()
+	grid.columns=6
+	grid.add_theme_constant_override("h_separation",14)
+	grid.add_theme_constant_override("v_separation",14)
+	scroll.add_child(grid)
+	for d in game.db.values():
+		if int(d.faction)!=FactionRules.CREATURES:continue
+		var label=d.name.replace(" ","\n")+"\n"+("БОСС" if d.get("boss",false) else "Существо")
+		var entry=button(label,0,0,188,180,unit_sheet.bind(d.id,FactionRules.CREATURES),false,16)
+		entry.custom_minimum_size=Vector2(188,180)
+		entry.icon=portrait(d.id)
+		entry.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		entry.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		entry.expand_icon=true
+		entry.add_theme_constant_override("icon_max_width",76)
+		entry.set_meta("unit_id",d.id)
+		entry.reparent(grid)
+	caption("Боссы отмечены отдельно. В карточках — текущие характеристики и способности из игры.",30,666,1220,36,18,DIM,1)
 
 func combat_speed():
 	if lab_active:
@@ -556,6 +586,8 @@ func scroll_text(text,x,y,w,h):
 	return place(r,x,y,w,h)
 
 func ability_text(id):
+	if game.db[id].has("model"):
+		return Game.Survival.Monsters.description(game.db[id])
 	if game.db[id].has("lifesteal"):
 		var unit=game.db[id]
 		var name_text="Высший вампиризм" if unit.has("mistDuration") else "Вампиризм"
@@ -884,14 +916,17 @@ func _process(dt):
 func unit_sheet(id,from_faction=-1):
 	reset("unit_sheet")
 	var d = game.db[id]
-	if from_faction>=0:get_node("/root/AudioManager").play_faction(int(d.faction))
+	var creature=int(d.faction)==FactionRules.CREATURES
+	if from_faction>=0 and not creature:get_node("/root/AudioManager").play_faction(int(d.faction))
 	if int(d.faction) in [0,3]:
 		human_sheet(d,from_faction)
 		return
-	var theme=CARD_THEMES[clampi(int(d.faction),0,2)]
+	var theme=CREATURE_THEME if creature else CARD_THEMES[clampi(int(d.faction),0,2)]
 	panel(0,0,1280,720,theme.base,theme.edge,0)
 	panel(24,22,1232,82,theme.panel,theme.edge,2)
-	emblem(clampi(int(d.faction),0,2),42,30,55,61)
+	if creature:
+		caption("БОСС" if d.get("boss",false) else "МОБ",32,30,90,61,18,GOLD,1,bold)
+	else:emblem(clampi(int(d.faction),0,2),42,30,55,61)
 	caption(d.name,110,26,1040,72,43,GOLD,1,serif)
 	caption(theme.title,52,174,420,32,17,GOLD,1,serif)
 	var preview=TextureRect.new()
@@ -913,11 +948,12 @@ func unit_sheet(id,from_faction=-1):
 	panel(28,625,763,70,theme.panel,theme.edge)
 	var desc = caption(d.description,45,629,729,61,20,TEXT)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caption(("Стоимость покупки" if d.shop else "Стоимость улучшения")+"   "+str(int(d.cost)),805,625,449,70,25,GOLD,1,bold)
+	caption(("Босс" if d.get("boss",false) else "Существо волн") if creature else ("Стоимость покупки" if d.shop else "Стоимость улучшения")+"   "+str(int(d.cost)),805,625,449,70,25,GOLD,1,bold)
 	if from_faction >= 0:
-		button("← К фракции",29,120,224,45,roster.bind(from_faction),false,18)
+		button("← К существам" if creature else "← К фракции",29,120,224,45,roster.bind(from_faction),false,18)
 	else:
 		button("← К расстановке",29,120,224,45,draw_board,false,18)
+	if creature:button("Проверить в бою",268,120,210,45,check_creature.bind(id),false,18)
 
 func human_sheet(d,from_faction):
 	var theme=CARD_THEMES[int(d.faction)]
@@ -958,9 +994,13 @@ func human_sheet(d,from_faction):
 func open_lab():
 	if not lab_active:
 		lab_saved_game=game
-		game=Game.new()
+		game=Game.new(2,Game.MODE_LAB)
 		lab_active=true
 	lab_picker()
+
+func check_creature(id):
+	open_lab()
+	lab_select(id,1)
 
 func lab_select(id,side):
 	if not game.lab_allowed(id):return
@@ -992,12 +1032,13 @@ func lab_selector(side):
 	var list=VBoxContainer.new()
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	for d in game.rules.units:
+	for d in game.db.values():
 		if not game.lab_allowed(d.id):continue
 		if lab_filters[side]>0 and d.faction!=lab_filters[side]-1:
 			continue
 		var entry=Button.new()
-		entry.text=d.name
+		entry.text=("БОСС · " if d.get("boss",false) else "")+d.name
+		entry.set_meta("unit_id",d.id)
 		entry.custom_minimum_size=Vector2(244,48)
 		entry.add_theme_font_size_override("font_size",18)
 		entry.add_theme_stylebox_override("normal",style("325361" if d.id==id else "1b303e","e5bb6e" if d.id==id else "354d5c"))
@@ -1028,7 +1069,7 @@ func lab_details(id,x):
 func lab_picker():
 	lab_paused=false
 	reset("lab_picker")
-	world.duel_preview(lab_left,lab_right)
+	world.duel_preview(lab_left,lab_right,game.db)
 	panel(0,0,1280,88,INK,"354e5c",0)
 	button("В меню",20,18,190,52,menu,false,21)
 	caption("Проверка юнитов",226,10,828,65,38,GOLD,1,serif)
@@ -1046,7 +1087,7 @@ func lab_picker():
 func start_lab():
 	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
 	lab_paused=false
-	game=Game.new()
+	game=Game.new(2,Game.MODE_LAB)
 	game.phase=Game.BATTLE
 	game.rng.seed=1
 	game.spawn(lab_left,0,Vector2(0,4))

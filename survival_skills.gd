@@ -1,5 +1,35 @@
 extends RefCounted
 
+static func description(d):
+	var parts=PackedStringArray()
+	if d.has("regen"):
+		parts.append("Регенерация · пассивная\nВосстанавливает %s HP/с, пока здоровье не заполнено." % d.regen)
+	if d.has("bleed"):
+		parts.append("Кровотечение · пассивная\nПопадания вызывают кровотечение: %s урона/с на %s с. Повторное попадание обновляет длительность." % d.bleed)
+	if d.has("drain"):
+		parts.append("Кровопийца · пассивная\nВосстанавливает здоровье на %d%% фактически нанесённого атакой урона." % roundi(d.drain*100))
+	if d.has("slow"):
+		parts.append("Увязание · пассивная\nПопадания снижают скорость передвижения цели на %d%% на %s с." % [roundi(d.slow[0]*100),d.slow[1]])
+	if d.has("resist"):
+		parts.append("Плотное тело · пассивная\nСнижает физический урон обычных атак на %d%%." % roundi(d.resist*100))
+	if d.has("cast"):
+		var c=d.cast
+		var detail=""
+		match d.id:
+			"griffin":
+				detail="Пикирование\nЛетает и недоступен бойцам ближнего боя. Пикирует на цель, наносит %s урона и остаётся на земле %s с." % [c.hit,c.ground]
+			"elder_tree":
+				detail="Сила леса\nОбездвиживает врагов в радиусе %s м на %s с, лечится на %s HP и призывает %s лесных духов. Одновременно — до %s духов." % [c.radius,c.root,c.heal,c.summon,c.limit]
+			"toad":detail="Длинный язык\nПритягивает противника на %s м." % c.pull
+			"flytrap":detail="Захват\nОбездвиживает цель на %s с." % c.hold
+			"basilisk":detail="Окаменение\nПолностью оглушает цель на %s с." % c.hold
+			"hydra":detail="Ядовитый залп\nПоражает до %s целей: %s урона и яд на %s с по %s урона/с." % [c.targets,c.hit,c.poison[1],c.poison[0]]
+			"fungus":detail="Ядовитые споры\nПоражает всех врагов в радиусе %s м от цели: %s урона и яд на %s с по %s урона/с." % [c.radius,c.hit,c.poison[1],c.poison[0]]
+			"leviathan":detail="Болотный вихрь\nНаносит %s урона врагам в радиусе %s м и притягивает цель на %s м. Оставляет зону радиусом %s м на %s с: %s урона/с." % [c.hit,c.radius,c.pull,c.zoneRadius,c.zoneTime,c.zoneDps]
+		if not detail.is_empty():
+			parts.append(detail+"\nАктивная · дальность %s м · перезарядка %s с." % [c.reach,c.cooldown])
+	return "\n\n".join(parts) if not parts.is_empty() else "Способностей нет."
+
 static func tick(g,a):
 	if a.d.has("regen") and a.hp<a.d.hp:
 		g.heal_unit(a,a,a.d.regen*g.STEP)

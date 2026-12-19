@@ -6,6 +6,7 @@ const ElfRules=preload("res://elf_rules.gd")
 const BotArmy=preload("res://bot_army.gd")
 const Survival=preload("res://survival.gd")
 const MODE_SURVIVAL="survival"
+const MODE_LAB="lab"
 var survival
 const MODE_PVE="pve"
 const MODE_DUEL="duel"
@@ -59,12 +60,13 @@ var combat_totals=[{"attack":0.0,"ability":0.0,"heal":0.0},{"attack":0.0,"abilit
 func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0):
 	for unit in rules.units:
 		db[unit.id] = unit
+	Survival.register_monsters(self)
 	faction = side if FactionRules.allowed(side) else -1
 	gold = int(rules.start)
 	remaining = rules.prepare
 	board.resize(40)
 	mode=match_mode
-	if mode==MODE_SURVIVAL:survival=Survival.new(self)
+	if mode in [MODE_SURVIVAL,MODE_LAB]:survival=Survival.new(self)
 	if mode==MODE_DUEL:
 		duel_seed=seed_value if seed_value!=0 else randi()
 		var faction_rng=RandomNumberGenerator.new()
@@ -768,7 +770,9 @@ func step():
 			drawn=hp[0]<=0 and hp[1]<=0
 			if drawn:draws+=1
 			else:score[0 if won else 1]+=1
-		if survival:
+		if mode==MODE_LAB:
+			reward=0
+		elif survival:
 			survival.finish(self)
 		elif final_round():
 			reward = int(rules.crystals) if won else 0
