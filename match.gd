@@ -103,9 +103,10 @@ func buy(cell, id):
 func upgrade(cell, id):
 	if phase != PREP or cell < 0 or cell >= 40 or not board[cell]:
 		return false
-	if not db.has(id) or not id in db[board[cell].id].next or db[id].cost > gold:
+	if not db.has(id) or not id in db[board[cell].id].next:
 		return false
 	if not army_limit_available(id):return false
+	if db[id].cost > gold:return false
 	board[cell].id = id
 	gold -= int(db[id].cost)
 	return true
@@ -115,6 +116,7 @@ func army_limit_available(id):
 	var limit=int(db[id].get("armyLimit",0))
 	if limit>0 and board.filter(func(slot):return slot!=null and slot.id==id).size()>=limit:
 		last_error="%s: не больше %d на армию" % [db[id].name,limit]
+		if id=="lich":last_error="Лич — уникальный юнит. Максимум 1 на армию"
 		return false
 	return true
 
@@ -301,13 +303,29 @@ func advance_summoning(a):
 		return true
 	return false
 
+func update_mist(a):
+	a.mist=elapsed+0.00001<a.get("mist_until",0.0)
+	if a.mist or not abilities_ready() or elapsed+0.00001<a.get("mist_ready",0.0):return
+	if a.hp>=a.d.hp*a.d.mistThreshold or a.stun>0 or a.daze>0 or a.fear>0:return
+	var enemy=target(a)
+	if enemy==null or enemy.pos.distance_to(a.pos)>a.d.mistRange:return
+	a.mist=true
+	a.mist_until=elapsed+a.d.mistDuration
+	a.mist_ready=elapsed+a.d.mistCooldown
+	a.hit=0.0
+	for hit in pending_hits.duplicate():
+		if hit.a.actor_id==a.actor_id and not hit.launched:remove_hit(hit)
+	mark(a,"Туман")
+
 func strike(a,b):
+	if a.get("mist",false):return
 	var profile=ElfRules.attack_profile(self,a)
 	a.cool += 1.0 / a.d.rate
 	for i in int(profile.get("arrows",1)):
 		queue_attack(a,b,profile,float(i)*0.07)
 
 func queue_attack(a,b,profile={},delay=0.0):
+	if a.get("mist",false):return
 	var kind="magic" if a.d.get("magic",false) else ("arrow" if a.d.range>3 else "slash")
 	visual_attack(a,b,kind)
 	visual_events[-1].delay=delay
@@ -335,6 +353,7 @@ func attack_damage(a,b,profile={}):
 	return damage*(1.0-b.d.get("resist",0.0))/(1+rules.armorFactor*armor)
 
 func resolve_strike(a,b,profile={}):
+	if a.get("mist",false) or b.get("mist",false):return
 	var hit_landed=true
 	if not a.d.get("magic",false) and not profile.get("active",false):
 		if "spirit" in b.d.skills:hit_landed=rng.randf()>=0.5
@@ -346,8 +365,13 @@ func resolve_strike(a,b,profile={}):
 		if a.d.range>3 and HumanRules.shield_factor(b)<1.0:
 			mark(b,"Щит −70%" if "pavise" in b.d.skills else "Щит −50%")
 		var before=maxf(0,b.hp)
-		deal_damage(a,b,attack_damage(a,b,profile),"ability" if profile.get("active",false) or profile.get("multiplier",1.0)>1.0 else "attack")
-		if survival:Survival.Monsters.on_hit(self,a,b,before-maxf(0,b.hp))
+		var skill=profile.get("active",false) or profile.get("multiplier",1.0)>1.0
+		deal_damage(a,b,attack_damage(a,b,profile),"ability" if skill else "attack")
+		var actual=before-maxf(0,b.hp)
+		if a.d.has("lifesteal") and not skill and actual>0 and team(a)!=team(b) and a.hp>0 and a.hp<a.d.hp:
+			heal_unit(a,a,actual*a.d.lifesteal)
+			ability_visual("lifesteal",a)
+		if survival:Survival.Monsters.on_hit(self,a,b,actual)
 		ElfRules.on_hit(self,a,b)
 		if "battle_hammer" in a.d.skills and abilities_ready() and rng.randf()<0.2:
 			apply_debuff(b,"stun",1.0)
@@ -426,6 +450,7 @@ func record_combat(a,b,amount,kind,source_side=-1):
 	if combat_events.size()>256:combat_events.pop_front()
 
 func deal_damage(a,b,damage,kind="attack",source_side=-1):
+	if b.get("mist",false):return
 	var before=maxf(b.hp,0)
 	b.hp-=damage
 	var effective=minf(before,maxf(0,damage))
@@ -648,9 +673,11 @@ func advance_charge(a):
 func step():
 	if phase==RESULT:
 		return
+	elapsed += STEP
+	# Resolve mist before any actor, projectile or periodic damage for this tick.
 	for a in actors:
 		a.previous_pos = a.pos
-	elapsed += STEP
+		if a.hp>0 and a.d.has("mistDuration"):update_mist(a)
 	if survival:survival.tick(self)
 	HumanRules.refresh_auras(self)
 	ElfRules.refresh_auras(self)
@@ -685,7 +712,7 @@ func step():
 		if a.push_velocity.length()>0.01:
 			a.pos=(a.pos+a.push_velocity*STEP).clamp(FIELD_MIN,FIELD_MAX)
 			a.push_velocity=a.push_velocity.move_toward(Vector2.ZERO,rules.enemyAbilities.boar.push/(0.18*0.18)*STEP)
-		if gust_displaced:continue
+		if gust_displaced or a.get("mist",false):continue
 		if a.charging>0:
 			advance_charge(a)
 			continue

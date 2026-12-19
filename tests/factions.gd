@@ -89,8 +89,10 @@ func run():
 		check(g.advance_summoning(caster),"ready cooldown allows repeat "+id)
 	g=Game.new()
 	g.gold=200
-	check(g.buy(0,"necromancer") and g.gold==150,"buy necromancer for 50")
-	check(g.upgrade(0,"lich") and g.gold==75 and g.board[0].id=="lich","upgrade to lich for 75")
+	check(not g.buy(0,"necromancer"),"necromancer is upgrade only")
+	check(g.buy(0,"bones") and g.upgrade(0,"mage") and g.gold==175,"mage for 20")
+	check(g.upgrade(0,"necromancer") and g.gold==145,"necromancer for 30")
+	check(g.upgrade(0,"lich") and g.gold==70 and g.board[0].id=="lich","upgrade to lich for 75")
 	check(not g.buy(1,"lich"),"lich is upgrade only")
 	# A dead summoner must never finish its outstanding cast.
 	g=Game.new()

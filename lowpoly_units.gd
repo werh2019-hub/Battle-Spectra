@@ -142,6 +142,8 @@ static func weapon(model,id):
 			b.tube(Vector3(x,0.61,0),Vector3(x,0.88,0),0.02,0.018,"d6d6c6")
 	else:
 		var length=0.73 if id=="warrior" or id in SOLDIERS or id in ELF_MELEE else 0.39
+		if id=="vampire":length=0.62
+		if id=="high_vampire":length=0.92
 		b.tube(Vector3(0,-0.22,0),Vector3(0,0.04,0),0.033,0.033,"6e4936")
 		b.box(Vector3(0,0.06,0),Vector3(0.29,0.045,0.06),"c7a263")
 		b.box(Vector3(0,0.08+length*0.5,0),Vector3(0.105,length,0.04),"c9d2ce")
@@ -191,6 +193,10 @@ static func build(model,id):
 	model.set_meta("unit_id",id)
 	var skin="bcae8c" if bone else ("668642" if orc else ("82915c" if zombie else "c49a6a"))
 	var cloth={"farmer":"315a8a","orc":"813e32","ogre":"64513a","zombie":"733b3e","plague":"684938","archer":"513952","mage":"543179","warrior":"423b58","ghost":"297e8d","soul":"314a83","banshee":"75618d","wood":"486244","undead":"463354","necromancer":"4d286e","lich":"3f1b65"}.get(id,"695345")
+	var vampire=id in ["vampire","high_vampire"]
+	if vampire:
+		skin="e1d4d7"
+		cloth="271e2b" if id=="vampire" else "191a26"
 	if spirit:
 		skin={"ghost":"4aa3b0","soul":"527fb1","banshee":"ad99bd"}[id]
 	if id in SOLDIERS or id in CROSSBOWS or id in HUMAN_CASTERS:cloth="315a8a"
@@ -266,6 +272,18 @@ static func build(model,id):
 				b.tube(Vector3(side*0.15,1.34,0.21),Vector3(side*0.17,1.50,0.25),0.042,0.004,"cfc29e",5)
 	if elf or id in HUMAN_CASTERS or id in ["archer","mage","ghost","soul","banshee","undead","necromancer","lich"]:
 		hood(b,cloth)
+	if vampire:
+		b.oval(Vector3(0,1.69,-0.04),Vector3(0.23,0.14,0.22),"211b26",7,2)
+		b.bevel(Vector3(0,1.30,0.015),Vector3(0.44,0.12,0.39),"821d3a",0.15)
+		b.box(Vector3(0,1.06,0.18),Vector3(0.11,0.36,0.035),"821d3a")
+		if id=="high_vampire":
+			model.scale=Vector3.ONE*1.12
+			cloak(b,"191321",0.19)
+			b.bevel(Vector3(0,1.07,0.12),Vector3(0.49,0.39,0.23),"414052",0.22)
+			b.oval(Vector3(0,1.19,0.25),Vector3(0.06,0.09,0.04),"d52347",5,2)
+			for side in [-1,1]:
+				b.bevel(Vector3(side*0.31,1.26,0),Vector3(0.32,0.23,0.41),"494758",0.19)
+				b.tri(Vector3(side*0.27,1.27,-0.34),Vector3(side*0.38,0.32,-0.4),Vector3(0,0.2,-0.48),"981330")
 	if id=="warrior" or id in SOLDIERS:
 		b.bevel(Vector3(0,1.77,-0.01),Vector3(0.48,0.18,0.40),"7b7c8c",0.2)
 		for side in [-1,1]:
@@ -322,9 +340,9 @@ static func build(model,id):
 			glow.bevel(Vector3(side*0.085,1.63,0.205),Vector3(0.032,0.03,0.014),color,0.12)
 		var eyes=glow.finish(body)
 		eyes.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	var left=arm(body,-1,bone,orc,skin,cloth,caster or spirit or id=="farmer")
-	var right=arm(body,1,bone,orc,skin,cloth,caster or spirit or id=="farmer")
-	if elf or id in SOLDIERS or id in CROSSBOWS or id in HUMAN_CASTERS or id in ["farmer","orc","ogre","bones","warrior","archer","mage","undead","wood","necromancer","lich"]:
+	var left=arm(body,-1,bone,orc,skin,cloth,vampire or caster or spirit or id=="farmer")
+	var right=arm(body,1,bone,orc,skin,cloth,vampire or caster or spirit or id=="farmer")
+	if vampire or elf or id in SOLDIERS or id in CROSSBOWS or id in HUMAN_CASTERS or id in ["farmer","orc","ogre","bones","warrior","archer","mage","undead","wood","necromancer","lich"]:
 		weapon(left if id in Elves.BOWS or id in CROSSBOWS or id=="archer" else right,id)
 	if id in ["blade_dancer","shadow_blade"]:weapon(left,id)
 	if spirit or caster:

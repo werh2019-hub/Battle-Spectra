@@ -6,7 +6,7 @@ var time=0.0
 var speed=0.75
 var mists=[]
 var mist_mesh
-const COLORS={"cast_summon":"ba7bea","summon_undead":"bd88ed","frost_hit":"88dfff","scream":"b489f0","rot":"96b84b","plague":"80b22e","howl":"bedde4","roar":"e9c47a","rage":"e77745","nature":"86b65b","heal":"9ada7b","curse":"a474dc","possess":"6ad3da","revive":"c794eb","summon":"b3d58c","split":"a2d94b","charge_hit":"f1cb73","charge":"bcb28e","dive":"c0d8dd","web_shot":"deded2","fire":"ed973f"}
+const COLORS={"lifesteal":"ff163e","cast_summon":"ba7bea","summon_undead":"bd88ed","frost_hit":"88dfff","scream":"b489f0","rot":"96b84b","plague":"80b22e","howl":"bedde4","roar":"e9c47a","rage":"e77745","nature":"86b65b","heal":"9ada7b","curse":"a474dc","possess":"6ad3da","revive":"c794eb","summon":"b3d58c","split":"a2d94b","charge_hit":"f1cb73","charge":"bcb28e","dive":"c0d8dd","web_shot":"deded2","fire":"ed973f"}
 
 func material(color,alpha=0.65):
 	var mat=StandardMaterial3D.new()
@@ -119,7 +119,34 @@ func status(model,key,color):
 		geometry.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	return node
 
+func vampire_status(model,a):
+	var hidden=a.get("mist",false)
+	var thirst=preload("res://faction_rules.gd").thirsty(a)
+	var cloud=model.get_node_or_null("BloodMist")
+	if cloud==null and not (hidden or thirst):return
+	if cloud==null:
+		cloud=Node3D.new()
+		cloud.name="BloodMist"
+		model.add_child(cloud)
+		var smoke=material("251627",0.68)
+		for i in 7:
+			orb(cloud,smoke,0.37)
+		var aura=ring(model,material("ee1439",0.9))
+		aura.name="Thirst"
+		aura.position.y=0.08
+	for part in ["Body","LeftLeg","RightLeg"]:
+		model.get_node(part).visible=not hidden
+	cloud.visible=hidden
+	model.get_node("Thirst").visible=thirst and not hidden
+	model.get_node("Thirst").scale=Vector3.ONE*(0.52+sin(time*10)*0.06)
+	if hidden:
+		cloud.rotation.y=time*2.7
+		for i in cloud.get_child_count():
+			var angle=i*2.4
+			cloud.get_child(i).position=Vector3(cos(angle)*0.22,0.34+i*0.16+sin(time*5+i)*0.09,sin(angle)*0.22)
+
 func update_unit(model,a):
+	if a.d.id=="high_vampire":vampire_status(model,a)
 	if a.d.id=="shadow_blade":
 		var hidden=a.get("invisible",0)>0 and a.hp>0
 		if model.get_meta("elf_hidden",false)!=hidden:
@@ -169,7 +196,7 @@ func consume(game,models):
 		if event.seq<=last_event:
 			continue
 		emit_ability(event)
-		if event.actor>=0 and event.actor<models.size() and game.actors[event.actor].hp>0:
+		if event.kind!="lifesteal" and event.actor>=0 and event.actor<models.size() and game.actors[event.actor].hp>0:
 			models[event.actor].play_ability(event.kind)
 		last_event=event.seq
 
@@ -206,7 +233,7 @@ func emit_ability(event):
 	elif kind in ["scream","rot","plague","howl","roar","rage","nature","cast_summon"]:
 		for i in (3 if kind in ["scream","roar"] else 1):
 			parts.append(ring(node,mat))
-	elif kind in ["charge","charge_hit","dive","split","summon","summon_undead","frost_hit","revive","heal","fire"]:
+	elif kind in ["charge","charge_hit","dive","split","summon","summon_undead","frost_hit","revive","heal","lifesteal","fire"]:
 		for i in (14 if kind=="fire" else 8):
 			parts.append(orb(node,mat,0.14 if kind=="fire" else 0.08))
 	elif kind in ["web_shot","curse","possess"]:
@@ -267,8 +294,8 @@ func _process(dt):
 				part.position=Vector3(direction.x*progress,1.1+sin(progress*PI)*0.25,direction.y*progress)
 				if b.kind=="possess":
 					part.position.y+=sin(time*7+i)*0.08
-			elif b.kind in ["charge_hit","split","summon","summon_undead","frost_hit","revive","heal"]:
-				var radius=0.25+t*0.65
+			elif b.kind in ["charge_hit","split","summon","summon_undead","frost_hit","revive","heal","lifesteal"]:
+				var radius=0.9-t*0.75 if b.kind=="lifesteal" else 0.25+t*0.65
 				part.position=Vector3(cos(a)*radius,sin(t*PI)*(0.5 if b.kind=="split" else 1.0)+0.1,sin(a)*radius)
 				part.scale=Vector3.ONE*(1-t*0.7)
 		if t>=1:

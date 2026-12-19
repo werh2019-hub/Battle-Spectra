@@ -256,6 +256,18 @@ func update_fight(game):
 			m.set_fallen(a.hp<=0)
 			if a.hp<=0:continue
 			m.windup_rate=game.attack_speed_factor(a)
+		if a.d.has("lifesteal"):
+			if a.hp<=0:
+				if not m.has_meta("fall"):
+					var fall=m.create_tween()
+					m.set_meta("fall",fall)
+					fall.tween_property(m,"rotation:x",-PI*0.48,0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					fall.tween_callback(m.hide)
+				continue
+			if m.has_meta("fall"):
+				m.get_meta("fall").kill()
+				m.remove_meta("fall")
+				m.rotation.x=0
 		m.visible = a.hp > 0
 		if not m.visible:
 			continue

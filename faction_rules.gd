@@ -27,8 +27,12 @@ const DESCRIPTIONS=[
 ]
 static func immune_to_debuffs(a):
 	return int(a.d.faction)==2
+static func thirsty(a):
+	return a.d.has("thirstThreshold") and a.hp>0 and a.hp<a.d.hp*a.d.thirstThreshold
+
 static func attack_speed_factor(a):
 	var factor=1.25 if int(a.d.faction)==1 and a.hp>0 and a.hp<a.d.hp*0.5 else 1.0
+	if thirsty(a):factor*=1.0+a.d.thirstBonus
 	factor*=0.5 if a.get("frost",0)>0 else (0.7 if a.get("chill",0)>0 else 1.0)
 	factor*=a.get("aura_rate",1.0)
 	return factor/(3.0 if a.daze>0 else 1.0)

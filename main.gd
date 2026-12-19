@@ -146,8 +146,38 @@ func button(s,x,y,w,h,action,active=false,px=21):
 	buttons.append(b)
 	return place(b,x,y,w,h)
 
+# Render each procedural portrait once, independently of the battle camera.
+func vampire_portrait(id):
+	var view=SubViewport.new()
+	view.size=Vector2i(320,320)
+	view.transparent_bg=true
+	view.own_world_3d=true
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(view)
+	var model=world.figure(id,Vector2.ZERO)
+	model.reparent(view,false)
+	model.rotation.y=-0.35
+	var camera=Camera3D.new()
+	view.add_child(camera)
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=2.55
+	camera.position=Vector3(0,1.55,5)
+	camera.look_at(Vector3(0,1.06,0))
+	var light=DirectionalLight3D.new()
+	view.add_child(light)
+	light.rotation_degrees=Vector3(-42,-32,0)
+	var env=Environment.new()
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("dfd9f4")
+	env.ambient_light_energy=0.6
+	camera.environment=env
+	return view.get_texture()
+
 func portrait(id):
 	if portrait_cache.has(id):
+		return portrait_cache[id]
+	if id in ["vampire","high_vampire"]:
+		portrait_cache[id]=vampire_portrait(id)
 		return portrait_cache[id]
 	var path="res://art3d/"+id+".png"
 	if ResourceLoader.exists(path):
@@ -309,7 +339,7 @@ func tree_branch(canvas,id,left,depth,side):
 		tree_branch(canvas,child,child_left,depth+1,side)
 		child_left += tree_span(child)
 	var d = game.db[id]
-	var short_name={"shield_spearman":"Копейщик\nсо щитом","heavy_crossbowman":"Тяжёлый\nарбалетчик","standard_bearer":"Знаменосец","commander":"Командир\nпехоты","battle_mage":"Боевой маг","cleric":"Священно-\nслужитель"}.get(id,d.name)
+	var short_name={"high_vampire":"Высший\nвампир","shield_spearman":"Копейщик\nсо щитом","heavy_crossbowman":"Тяжёлый\nарбалетчик","standard_bearer":"Знаменосец","commander":"Командир\nпехоты","battle_mage":"Боевой маг","cleric":"Священно-\nслужитель"}.get(id,d.name)
 	var b = button(short_name+"\n"+("Покупка · " if d.shop else "Улучшение · +")+str(int(d.cost)),0,0,148,168,unit_sheet.bind(id,side),false,15)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -521,6 +551,14 @@ func scroll_text(text,x,y,w,h):
 	return place(r,x,y,w,h)
 
 func ability_text(id):
+	if game.db[id].has("lifesteal"):
+		var unit=game.db[id]
+		var name_text="Высший вампиризм" if unit.has("mistDuration") else "Вампиризм"
+		var details="%s · пассивная\nЛечит на %d%% фактического урона обычных атак по врагам." % [name_text,roundi(unit.lifesteal*100)]
+		if unit.has("mistDuration"):
+			details+="\n\nКровавая жажда · пассивная\nПри HP ниже %d%% скорость атаки возрастает на %d%%." % [roundi(unit.thirstThreshold*100),roundi(unit.thirstBonus*100)]
+			details+="\n\nОбращение в туман · активная\nПри HP ниже %d%% и цели в пределах %s м становится неуязвимым на %s с. В тумане не атакует и не применяет способности. Перезарядка %s с." % [roundi(unit.mistThreshold*100),unit.mistRange,unit.mistDuration,unit.mistCooldown]
+		return details+"\n\n"+FactionRules.trait_text(2)
 	if int(game.db[id].faction)==3:
 		var d=game.db[id]
 		var descriptions=PackedStringArray()
@@ -571,6 +609,7 @@ func ability_text(id):
 		"curse":"Магия проклятых\nПри нанесении урона снижает защиту на 1 на 5 с."
 	}
 	var text = PackedStringArray()
+	if id=="lich":text.append("Уникальный юнит — максимум %d на армию" % game.db[id].armyLimit)
 	for skill in game.db[id].skills:
 		text.append(full.get(skill,skill))
 	if game.rules.enemyAbilities.has(id) and not id in game.db[id].skills:

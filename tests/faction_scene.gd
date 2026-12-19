@@ -36,6 +36,7 @@ func portrait(id):
 	assert(result==OK)
 	viewport.queue_free()
 func shot(name):
+	if DisplayServer.get_name()=="headless":return
 	await wait_frames(5)
 	root.get_texture().get_image().save_png("res://.godot/"+name+".png")
 func run():
@@ -52,10 +53,11 @@ func run():
 	assert(app.ability_text("necromancer").contains("Дыхание холода"))
 	await shot("faction-tree")
 	app.begin(2)
-	assert(app.buttons.filter(func(b): return b.text.contains("Некромант")).size()==1)
+	assert(app.buttons.filter(func(b): return b.text.contains("Некромант")).is_empty())
+	assert(app.buttons.filter(func(b): return b.text.contains("Вампир")).size()==1)
 	await shot("faction-shop")
 	app.game.gold=200
-	assert(app.game.buy(3,"necromancer"))
+	assert(app.game.buy(3,"bones") and app.game.upgrade(3,"mage") and app.game.upgrade(3,"necromancer"))
 	app.game.start()
 	for a in app.game.actors:
 		if a.side==1:a.hp=5000
@@ -69,5 +71,9 @@ func run():
 	await shot("faction-summoning")
 	app.unit_sheet("lich",2)
 	await shot("faction-lich-card")
+	app.queue_free()
+	for player in root.get_node("AudioManager").get_children():
+		if player is AudioStreamPlayer:player.stop()
+	await create_timer(0.3).timeout
 	print("FACTION SCENE: portraits, shop, tree, lich card, summon models and VFX OK")
 	quit()

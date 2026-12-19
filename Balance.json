@@ -273,14 +273,14 @@
       "rate": 1,
       "speed": 0.8,
       "range": 15,
-      "cost": 25,
+      "cost": 20,
       "faction": 2,
       "shop": false,
       "magic": true,
       "skills": [
         "curse"
       ],
-      "next": [],
+      "next": ["necromancer"],
       "description": "Скелет, связавший свою волю с тёмной магией. Обрушивает на врагов чистую магическую силу."
     },
     {
@@ -498,6 +498,56 @@
       "next": []
     },
     {
+      "id": "vampire",
+      "name": "Вампир",
+      "hp": 25,
+      "damage": 5,
+      "armor": 2,
+      "rate": 1,
+      "speed": 1.3,
+      "range": 1,
+      "cost": 35,
+      "faction": 2,
+      "shop": true,
+      "magic": false,
+      "skills": [
+        "lifesteal"
+      ],
+      "next": [
+        "high_vampire"
+      ],
+      "description": "Фехтовальщик нежити. Восстанавливает здоровье ударами меча.",
+      "lifesteal": 0.3
+    },
+    {
+      "id": "high_vampire",
+      "name": "Высший вампир",
+      "hp": 45,
+      "damage": 8,
+      "armor": 4,
+      "rate": 1.2,
+      "speed": 1.5,
+      "range": 1,
+      "cost": 50,
+      "faction": 2,
+      "shop": false,
+      "magic": false,
+      "skills": [
+        "high_lifesteal",
+        "blood_thirst",
+        "mist"
+      ],
+      "next": [],
+      "description": "При тяжёлых ранениях ускоряет удары и обращается в туман.",
+      "lifesteal": 0.5,
+      "thirstThreshold": 0.5,
+      "thirstBonus": 0.3,
+      "mistThreshold": 0.5,
+      "mistRange": 2,
+      "mistDuration": 2,
+      "mistCooldown": 20
+    },
+    {
       "id": "necromancer",
       "name": "Некромант",
       "hp": 17,
@@ -506,9 +556,9 @@
       "rate": 1,
       "speed": 1,
       "range": 20,
-      "cost": 50,
+      "cost": 30,
       "faction": 2,
-      "shop": true,
+      "shop": false,
       "magic": true,
       "skills": [
         "summon_undead",
@@ -555,7 +605,8 @@
         "archer"
       ],
       "coldSlow": 0.5,
-      "coldDuration": 5
+      "coldDuration": 5,
+      "armyLimit": 1
     },
     {
       "id": "footman",
