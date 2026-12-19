@@ -10,7 +10,8 @@ static func terrain(parent):
 	for z in range(-64,64,8):
 		for x in range(-72,72,8):
 			if abs(x+4)<16 and abs(z+4)<40:continue
-			b.quad(Vector3(x,0,z),Vector3(x,0,z+8),Vector3(x+8,0,z+8),Vector3(x+8,0,z),"607943")
+			var tint=Color("657e48").darkened(0.08+0.07*sin(x*0.17+z*0.11))
+			b.quad(Vector3(x,0,z),Vector3(x,0,z+8),Vector3(x+8,0,z+8),Vector3(x+8,0,z),tint)
 	for z in range(-40,40):
 		for x in range(-16,16):
 			var a=Vector3(x,0,z)
@@ -72,7 +73,7 @@ static func build(parent):
 			b.tube(Vector3(x,0,z),Vector3(x,0.65,z),0.07,0.06,"705137")
 			for y in [0.27,0.55]:
 				b.tube(Vector3(x,y,z),Vector3(x,y,z+1.9),0.05,0.05,"97704b")
-		for z in [-26,-18,-10,-2,6,14,22,26]:
+		for z in range(-HALF+2,HALF,6):
 			b.tube(Vector3(x-0.3*side,0,z),Vector3(x-0.3*side,1.05,z),0.07,0.08,"654b34")
 			b.tube(Vector3(x-0.3*side,0.98,z),Vector3(x-0.3*side,1.18,z),0.13,0.18,"4e4540")
 			b.tube(Vector3(x-0.3*side,1.15,z),Vector3(x-0.3*side,1.55,z),0.14,0,"e8a345",6)
@@ -89,6 +90,23 @@ static func build(parent):
 			for y in [-0.2,0.2]:
 				b.box(at+Vector3(0,y,0.34),Vector3(0.67,0.07,0.035),"b18b5c")
 			b.box(at+Vector3(0,0,0.35),Vector3(0.075,0.62,0.035),"b18b5c",Vector3(0,0,0.75))
+	# Low vegetation in front of the camera, with taller groves beyond the back gate.
+	for i in 150:
+		var x=rng.randf_range(-24,24)
+		var z=rng.randf_range(-HALF-19,HALF+13)
+		if absf(x)<7.5 and absf(z)<HALF+2:continue
+		var at=Vector3(x,0.02,z)
+		var spread=rng.randf_range(0.35,1.35)
+		b.oval(at,Vector3(spread*1.65,0.045,spread),["536a3e","75854c","677446"][i%3],7,2)
+		if i%4==0 and (z<-HALF-3 or absf(x)>13):
+			var h=rng.randf_range(2.4,4.2)
+			b.tube(at,at+Vector3.UP*h,0.19,0.09,"655544")
+			for tier in 3:
+				var base=at+Vector3.UP*h*(0.30+tier*0.19)
+				b.tube(base,base+Vector3.UP*h*0.62,spread*(1.2-tier*0.23),0.02,["365641","496642","607b49"][tier],6)
+		else:
+			var size=spread*0.44
+			b.oval(at+Vector3.UP*size*0.38,Vector3(size,size*0.78,size*0.9),["5b713e","74834c","797b62"][i%3],6,2)
 	# Fine ground detail stays below the feet and uses the scenery batch.
 	for i in 700:
 		var x=rng.randf_range(-5.3,5.3)

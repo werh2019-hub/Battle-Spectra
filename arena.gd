@@ -6,6 +6,8 @@ const LowpolyWorld=preload("res://lowpoly_world.gd")
 const LowpolyUnits=preload("res://lowpoly_units.gd")
 const LowpolyBuilder=preload("res://lowpoly.gd")
 # All temporary models are made from meshes with flat faces.
+const BATTLE_ANGLE=29.0
+const DEPLOY_ANGLE=30.0
 var camera = Camera3D.new()
 var pieces = Node3D.new()
 var landscape = Node3D.new()
@@ -221,7 +223,7 @@ func duel_preview(left,right,db={}):
 func deploy(game,selected):
 	clear()
 	set_location(game)
-	focus(Vector3(2,0,3.8),8.8,34)
+	focus(Vector3(2,0,3.8),8.8,DEPLOY_ANGLE)
 	for i in 40:
 		var p = game.cell_pos(i)
 		var tint = "d1ab53" if i==selected else ["527a69","628775"][(i + i/8)%2]
@@ -271,7 +273,7 @@ func battle_view():
 	view_center=Vector3(0,0.9,0)
 	view_size=18.8
 	target_center=view_center
-	focus(view_center,view_size,33)
+	focus(view_center,view_size,BATTLE_ANGLE)
 	follow_battle=true
 
 func update_fight(game):
@@ -286,14 +288,14 @@ func update_fight(game):
 		# Fit the starting ranks once. Track movement without zooming as armies close.
 		var first_frame=models.is_empty() and follow_battle
 		if first_frame:
-			var depth=(high.y-low.y)*sin(deg_to_rad(33))
+			var depth=(high.y-low.y)*sin(deg_to_rad(BATTLE_ANGLE))
 			var width=(high.x-low.x)/camera.get_viewport().get_visible_rect().size.aspect()
 			view_size=maxf(10.0,maxf(width+2.8,(depth+3.4)/0.68))
 		# Center the formation in the visible area between y=84 and y=590.
-		target_center.z+=view_size*(23.0/720.0)/sin(deg_to_rad(33))
+		target_center.z+=view_size*(23.0/720.0)/sin(deg_to_rad(BATTLE_ANGLE))
 		if first_frame:
 			view_center=target_center
-			focus(view_center,view_size,33)
+			focus(view_center,view_size,BATTLE_ANGLE)
 	while models.size() < game.actors.size():
 		var a = game.actors[models.size()]
 		var model=unit_figure(a.d,a.pos,a.side)
@@ -418,7 +420,7 @@ func _process(dt):
 	if follow_battle:
 		var blend=1-exp(-1.6*dt)
 		view_center=view_center.lerp(target_center,blend)
-		focus(view_center,view_size,33)
+		focus(view_center,view_size,BATTLE_ANGLE)
 	ability_fx.speed=playback_speed
 	scene_time += dt*playback_speed
 	for e in effects.duplicate():

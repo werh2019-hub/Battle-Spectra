@@ -16,7 +16,7 @@ const PREP = 0
 const BATTLE = 1
 const RESULT = 2
 const STEP = 0.05
-const HALF_LENGTH = 28
+const HALF_LENGTH = 20
 const FIELD_MIN = Vector2(-5,-HALF_LENGTH)
 const FIELD_MAX = Vector2(5,HALF_LENGTH)
 # Keep rear ranks 4 m inside the boundary. Placement coordinates stay unchanged.

@@ -1,12 +1,17 @@
 extends RefCounted
 const Builder=preload("res://lowpoly.gd")
 
-# One batch for the wetland. Keep reeds beyond the walkable strip.
+# Textured water and one scenery batch. Keep reeds outside the walkable strip.
 static func build_swamp(parent):
 	var b=Builder.new()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=864
-	b.quad(Vector3(-80,-0.05,-70),Vector3(-80,-0.05,70),Vector3(80,-0.05,70),Vector3(80,-0.05,-70),"24464a")
+	var water=Builder.new()
+	for z in range(-64,64,8):
+		for x in range(-72,72,8):
+			var tint=Color("36575a").darkened(0.11+0.08*sin(x*0.3+z*0.13))
+			water.quad(Vector3(x,-0.08,z),Vector3(x,-0.08,z+8),Vector3(x+8,-0.08,z+8),Vector3(x+8,-0.08,z),tint)
+	water.finish(parent,true)
 	var length=preload("res://match.gd").HALF_LENGTH
 	for z in range(-length,length):
 		var x=5.6+0.3*sin(z)
@@ -27,6 +32,25 @@ static func build_swamp(parent):
 			var lily=Vector3(side*rng.randf_range(6,15),0,z)
 			b.oval(lily,Vector3(0.4,0.035,0.4),"54826a",7,2)
 			b.oval(lily+Vector3.UP*0.08,Vector3(0.14,0.14,0.14),"d7aac4",5,2)
+	for i in 105:
+		var side=1 if i%2==0 else -1
+		var z=rng.randf_range(-length-15,length+11)
+		var x=side*rng.randf_range(11,28)
+		if i%5==0:
+			z=-length-rng.randf_range(4,16)
+			x=rng.randf_range(-12,12)
+		var at=Vector3(x,0,z)
+		var radius=rng.randf_range(0.5,1.75)
+		b.oval(at,Vector3(radius*1.45,0.13,radius),["3e5144","4d5a48","465f4f"][i%3],7,2)
+		if i%3==0:
+			var crown=at+Vector3(0.33,rng.randf_range(1.7,3.8),0.1)
+			b.tube(at,crown,0.26,0.065,"514849",6)
+			b.tube(at.lerp(crown,0.47),crown+Vector3(-0.9,-0.32,0.45),0.13,0.025,"62544d",5)
+			b.oval(crown,Vector3(1.7,0.64,1.35),["334e3f","395546","42604d"][i%3],7,3)
+		else:
+			for n in 3:
+				var base=at+Vector3(n*0.15,0.1,n*0.09)
+				b.tube(base,base+Vector3(0.13,0.38+n*0.21,0.04),0.026,0.009,"75834a",5)
 	b.finish(parent)
 
 # Temporary silhouettes on existing animated bodies.

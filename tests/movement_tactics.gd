@@ -68,10 +68,10 @@ func test_blocked():
 	check(a.maneuver.get("failed",false) and a.movementTactic=="flank_left","surrounded actor falls back without changing its order")
 	check(a.pos.length()<0.01,"blocked actor cannot cross surrounding units")
 	var other=battle()
-	var slow=fight_actor(other,"footman",0,Vector2(0,27),"flank_right")
+	var slow=fight_actor(other,"footman",0,Vector2(0,Game.FIELD_MAX.y-1),"flank_right")
 	slow.d=slow.d.duplicate()
 	slow.d.speed=0.08
-	var target=fight_actor(other,"footman",1,Vector2(0,-27),"hold")
+	var target=fight_actor(other,"footman",1,Vector2(0,Game.FIELD_MIN.y+1),"hold")
 	target.cool=100
 	other.advance(35.0)
 	check(slow.maneuver.get("failed",false),"flank has an absolute timeout")
@@ -107,8 +107,8 @@ func test_kite():
 	game.advance(2)
 	check(chosen.hp<chosen.d.hp,"kiting shooter still attacks")
 	var deep=battle()
-	var k=fight_actor(deep,"archmage",0,Vector2(0,27.8),"kite")
-	var foe=fight_actor(deep,"footman",1,Vector2(0,26.8),"hold")
+	var k=fight_actor(deep,"archmage",0,Vector2(0,Game.FIELD_MAX.y-0.2),"kite")
+	var foe=fight_actor(deep,"footman",1,Vector2(0,Game.FIELD_MAX.y-1.2),"hold")
 	k.cool=200
 	foe.cool=200
 	deep.advance(30)
