@@ -46,5 +46,5 @@ func run():
  await shot("duel-final-result")
  print("DUEL SCENE: mode selection, factions, shopping, bot inspection, armies, next round and final OK")
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()

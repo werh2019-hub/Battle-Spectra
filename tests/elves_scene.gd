@@ -53,5 +53,5 @@ func run():
  await shot("elves-lab")
  print("ELF SCENE: four factions, 13 tree units, nine detailed cards, theme, duel, effects and lab OK")
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()

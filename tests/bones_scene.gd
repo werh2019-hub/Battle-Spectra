@@ -42,6 +42,5 @@ func run():
 	assert(app.page=="lab_result" and arena.models[0].death_time>=1.46)
 	print("PASS skeleton: menu, deployment, upgrade, death, revive, lab result")
 	app.queue_free()
-	await process_frame
-	await process_frame
+	await root.get_node("AudioManager").shutdown()
 	quit()

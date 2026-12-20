@@ -18,6 +18,6 @@ func run():
  assert(app.hud.get_children().any(func(node):return node is RichTextLabel and node.text.contains("Strength of the Titans") and node.text.contains("Skye Cuillin")))
  checks+=3
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  print("AUDIO EXPORT METADATA/CREDITS CHECKS ",checks," failures 0")
  quit()

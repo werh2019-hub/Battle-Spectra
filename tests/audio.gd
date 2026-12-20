@@ -179,5 +179,5 @@ func run():
  output.store_string(JSON.stringify(summary,"  "))
  print("AUDIO CHECKS ",checks," failures ",failures," PCM frames ",recorded.size()," peak ",peak," max streams ",max_streams)
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit(int(failures>0))

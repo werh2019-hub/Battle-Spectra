@@ -28,5 +28,5 @@ func run():
   root.get_texture().get_image().save_png("res://tests/reports/combat-ui.png")
  print("COMBAT UI: damage, heal, source, target, kill bounty and live gold OK")
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()

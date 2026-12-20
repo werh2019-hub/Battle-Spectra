@@ -30,5 +30,5 @@ func run():
  assert(g.actors.any(func(a):return a.d.id=="ancient_ent"))
  print("ELF FINAL VISUALS: selection text, four menu factions, ent summon, cloak and wind effects OK")
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()

@@ -195,7 +195,7 @@ func run():
   await shot("humans-abilities-battle")
  print("HUMAN ROSTER CHECKS ",checks," failures ",failures)
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit(int(failures>0))
 
 

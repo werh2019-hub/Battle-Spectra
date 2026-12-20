@@ -58,6 +58,5 @@ func run():
 		await shot("human-battle")
 	print("HUMANS: upgrade, stats, physical/magic shield, melee, Low Poly, walk and attack OK")
 	app.queue_free()
-	await process_frame
-	await process_frame
+	await root.get_node("AudioManager").shutdown()
 	quit()

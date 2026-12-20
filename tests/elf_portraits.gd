@@ -7,5 +7,5 @@ func run():
   if int(d.faction)==3:await portrait(d.id)
  print("ELF PORTRAITS: 13 units and two ents rendered")
  app.queue_free()
- await process_frame
+ await root.get_node("AudioManager").shutdown()
  quit()
