@@ -16,10 +16,10 @@ func run():
 			app.lab_left=id if side==0 else "knight"
 			app.lab_right=id if side==1 else "knight"
 			app.lab_picker()
-			app.hud.get_node("EntPreview").pressed.emit()
+			app.buttons.filter(func(b):return b.text=="Начать проверку")[0].pressed.emit()
 			var g=app.game
 			var caster=g.actors[side]
-			assert(app.lab_ent_preview)
+			assert(caster.elf_cool.ent==0 and caster.mana==caster.d.maxMana)
 			for tick in 39:g.step()
 			assert(g.actors.size()==2)
 			g.step()
@@ -28,23 +28,18 @@ func run():
 			var ent=g.actors[2]
 			assert(ent.d.id==("small_ent" if id=="high_druid" else "ancient_ent"))
 			assert(ent.side==side and ent.summoned and app.world.models[2].visible)
-			assert(caster.mana==caster.d.maxMana-caster.d.manaCosts.summon_ent)
+			assert(caster.mana==caster.d.maxMana-caster.d.manaCosts.summon_ent-caster.d.manaCosts.elf_roots)
 			assert(g.ability_cooldown(caster,"summon_ent")==20.0)
 			app.buttons.filter(func(b):return b.text=="Повторить")[0].pressed.emit()
 			assert(app.game.actors[side].elf_cool.ent==0)
-			app.start_lab()
 			g=app.game
-			assert(not app.lab_ent_preview and g.actors[side].elf_cool.ent==20)
-			# Keep the fixture alive, without overriding any ability timers.
 			g.actors[1-side].hp=5000
 			g.actors[1-side].stun=50
-			for tick in 399:g.step()
-			assert(g.actors.size()==2)
+			for tick in 439:g.step()
+			assert(g.actors.size()==3)
 			g.step()
-			assert(g.actors.size()==3 and g.actors[2].d.id==ent.d.id)
-			for tick in 400:g.step()
 			assert(g.actors.size()==4 and g.actors[3].d.id==ent.d.id)
-	print("PASS both druids, both sides, preview and repeat, normal summons at 20/40 seconds")
+	print("PASS both druids, both sides, normal lab launch and repeat, summons at 2/22 seconds")
 	app.queue_free()
 	await root.get_node("AudioManager").shutdown()
 	quit()

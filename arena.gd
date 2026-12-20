@@ -11,8 +11,8 @@ const LowpolyWorld=preload("res://lowpoly_world.gd")
 const LowpolyUnits=preload("res://lowpoly_units.gd")
 const LowpolyBuilder=preload("res://lowpoly.gd")
 # All temporary models are made from meshes with flat faces.
-const BATTLE_ANGLE=29.0
-const DEPLOY_ANGLE=30.0
+const BATTLE_ANGLE=19.0
+const DEPLOY_ANGLE=20.0
 var camera = Camera3D.new()
 var pieces = Node3D.new()
 var landscape = Node3D.new()
@@ -67,7 +67,53 @@ func _ready():
 	add_child(landscape)
 	LowpolyWorld.build(landscape)
 
+const DEPLOY_CENTER = Vector3(2,0,3.8)
+const DEPLOY_SIZE = 8.8
+const MIN_ZOOM = 0.25
+const MAX_ZOOM = 1.5
+var field_bounds := Vector2(5,20)
+var manual_camera = false
+var camera_center: Vector3
+var camera_goal_size: float
+
+func reset_camera(in_battle: bool):
+	manual_camera = false
+	follow_battle = in_battle
+	view_center = target_center if in_battle else DEPLOY_CENTER
+	var initial_size = view_size if in_battle else DEPLOY_SIZE
+	focus(view_center,initial_size,BATTLE_ANGLE if in_battle else DEPLOY_ANGLE)
+
+func take_camera_control():
+	if manual_camera:
+		return
+	manual_camera = true
+	follow_battle = false
+	camera_goal_size = camera.size
+
+func zoom_camera(factor: float, in_battle: bool):
+	take_camera_control()
+	var initial_size = view_size if in_battle else DEPLOY_SIZE
+	camera_goal_size = clampf(camera_goal_size * factor, initial_size * MIN_ZOOM, initial_size * MAX_ZOOM)
+
+func pan_camera(delta: Vector2, in_battle: bool):
+	take_camera_control()
+	var scale_factor = camera.size / camera.get_viewport().get_visible_rect().size.y
+	var angle = BATTLE_ANGLE if in_battle else DEPLOY_ANGLE
+	var next = camera_center + Vector3(-delta.x,0,-delta.y / sin(deg_to_rad(angle))) * scale_factor
+	next.x = clampf(next.x,-field_bounds.x,field_bounds.x)
+	next.z = clampf(next.z,-field_bounds.y,field_bounds.y)
+	focus(next,camera.size,angle)
+
+func smooth_camera(dt: float, in_battle: bool):
+	if not manual_camera or is_equal_approx(camera.size,camera_goal_size):
+		return
+	var size = lerpf(camera.size,camera_goal_size,1.0-exp(-16.0*dt))
+	if absf(size-camera_goal_size)<0.001:
+		size = camera_goal_size
+	focus(camera_center,size,BATTLE_ANGLE if in_battle else DEPLOY_ANGLE)
+
 func focus(center:Vector3, height:float, angle:float):
+	camera_center = center
 	camera.size = height
 	camera.rotation_degrees = Vector3(-angle,0,0)
 	camera.position = center + camera.basis.z*(42 if follow_battle else 26)
@@ -241,10 +287,11 @@ func duel_preview(left,right,db={}):
 		m.rotation.y=0.40 if side==0 else -0.40
 		showcase.append(m)
 
-func deploy(game,selected):
+func deploy(game,selected,preserve_camera=false):
+	field_bounds = game.FIELD_MAX
 	clear()
 	set_location(game)
-	focus(Vector3(2,0,3.8),8.8,DEPLOY_ANGLE)
+	if not preserve_camera:reset_camera(false)
 	for i in 40:
 		var p = game.cell_pos(i)
 		var tint = "d1ab53" if i==selected else ["527a69","628775"][(i + i/8)%2]
@@ -294,10 +341,10 @@ func battle_view():
 	view_center=Vector3(0,0.9,0)
 	view_size=18.8
 	target_center=view_center
-	focus(view_center,view_size,BATTLE_ANGLE)
-	follow_battle=true
+	reset_camera(true)
 
 func update_fight(game):
+	field_bounds = game.FIELD_MAX
 	var low=Vector2(INF,INF)
 	var high=Vector2(-INF,-INF)
 	for a in game.actors:

@@ -62,7 +62,15 @@ var order_field="targetPriority"
 var order_value=""
 var lab_movement=["direct","direct"]
 var lab_paused=false
-var lab_ent_preview=false
+var cell_buttons: Array[Button] = []
+var projected_camera: Transform3D
+var projected_size := 0.0
+var sell_overlay: Control
+var camera_mouse_drag := false
+var field_touches: Dictionary = {}
+var gesture_consumed := false
+var touch_start: Vector2
+var ui_touches: Dictionary = {}
 var lab_speed=0.75
 var lab_pause_button
 var lab_speed_button
@@ -102,7 +110,12 @@ func reset(screen):
 	if screen=="fight":
 		music_context.boss=game.actors.any(func(a):return a.side==1 and a.hp>0 and a.d.get("boss",false))
 	get_node("/root/AudioManager").set_screen(screen,music_context)
+	if page != screen:
+		camera_mouse_drag = false
+		gesture_consumed = true
 	page = screen
+	cell_buttons.clear()
+	sell_overlay = null
 	for child in hud.get_children():
 		hud.remove_child(child)
 		child.queue_free()
@@ -540,7 +553,7 @@ func setup():
 	draw_board()
 
 func top():
-	panel(0,0,1280,84,INK,"567175",0)
+	panel(0,0,1280,84,INK,"567175",0).mouse_filter=Control.MOUSE_FILTER_STOP
 	if game.survival:
 		var run=game.survival
 		var place_name=run.location(game.wave).name
@@ -560,11 +573,11 @@ func top():
 	button("В меню",1101,15,155,53,menu,false,19)
 
 func draw_board(note=""):
+	var keep_camera = page == "setup" and world.manual_camera
 	reset("setup")
-	world.deploy(game,selected)
+	world.deploy(game,selected,keep_camera)
 	top()
 	for i in 40:
-		var pos = world.camera.unproject_position(world.tiles[i].position)
 		var b = Button.new()
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
@@ -572,10 +585,10 @@ func draw_board(note=""):
 		b.add_theme_stylebox_override("hover",style("ffd97b24","ffdc94",3))
 		b.add_theme_stylebox_override("pressed",style("ffd97b55","ffdc94",3))
 		b.pressed.connect(cell_clicked.bind(i))
-		var cell_world=world.tiles[i].position
-		var cell_width=absf(world.camera.unproject_position(cell_world+Vector3.RIGHT*0.59).x-pos.x)*2.0
-		var cell_height=absf(world.camera.unproject_position(cell_world+Vector3.BACK*0.59).y-pos.y)*2.0
-		place(b,pos.x-cell_width*0.5,pos.y-cell_height*0.5,cell_width,cell_height)
+		b.add_to_group("deployment_cell")
+		cell_buttons.append(place(b,0,0,0,0))
+	project_cells()
+	button("Сброс камеры",18,92,155,40,reset_camera,false,16)
 	panel(902,101,356,478,"142433f9","b4915a").mouse_filter=Control.MOUSE_FILTER_STOP
 	if (selected >= 0 and game.board[selected]) or not item.is_empty():
 		card()
@@ -585,7 +598,7 @@ func draw_board(note=""):
 		caption("Выбери воина в магазине,\nзатем нажми на клетку.\n\nНажми на бойца, чтобы\nулучшить или переместить его.",928,248,317,195,19,DIM)
 		caption("%d / 40   на поле" % (40-game.board.count(null)),928,510 if game.mode==Game.MODE_DUEL else 476,300,45,22,GOLD,0,bold)
 		if game.mode==Game.MODE_DUEL:button("Армия бота · %d бойцов" % (40-game.bot.board.count(null)),920,458,320,43,show_bot_army,false,17)
-	panel(0,584,1280,136,INK,"49616b",0)
+	panel(0,584,1280,136,INK,"49616b",0).mouse_filter=Control.MOUSE_FILTER_STOP
 	hint = caption(note if note else ("Выбери свободную клетку" if item else "Магазин   /   " + FACTIONS[game.faction]),25,589,1230,42,20,DIM)
 	var x = 22.0
 	var shop_units=game.rules.units.filter(func(d): return d.shop and d.faction==game.faction)
@@ -664,7 +677,7 @@ func ability_text(id):
 				"summon_ent":
 					var ancient=id=="nature_lord"
 					var ent=game.db["ancient_ent" if ancient else "small_ent"]
-					var first=game.rules.initialAbilityDelay if lab_active and lab_ent_preview and page=="fight" else Game.ElfRules.FIRST_ENT_DELAY
+					var first=game.rules.initialAbilityDelay
 					description="Призыв %s\nПервый призыв через %s с, если противник в радиусе атаки. %s HP, урон %s, защита %s. Сражается до гибели или конца боя." % ["древнего энта" if ancient else "малого энта",combat_number(first),ent.hp,ent.damage,ent.armor]
 			descriptions.append(ability_annotation(d,skill,description))
 		return "\n\n".join(descriptions) if descriptions.size() else "Способностей нет."
@@ -756,9 +769,13 @@ func card():
 				else:movement_menu.select(Game.MovementRules.TACTICS.keys().find(order_value))
 			description.text="Выберите цель или передвижение для группы."
 
+		var refund=game.sale_quote(selected)
+		if refund>=0:
+			button("Продать — %d золота" % refund,920,539,320,38,confirm_sale.bind(selected),false,17)
 		for i in d.next.size():
 			var u=game.db[d.next[i]]
-			button("%s    %d" % [u.name,u.cost],920,468+i*35,320,34,improve.bind(u.id),true,17)
+			var spacing = 23 if d.next.size()>2 else 35
+			button("%s    %d" % [u.name,u.cost],920,465+i*spacing,320,spacing-1,improve.bind(u.id),true,16)
 	else:
 		caption("Выбери свободную клетку",920,377,320,60,19,GOLD,1)
 
@@ -885,10 +902,11 @@ func show_fight():
 		top()
 	if not lab_active:
 		caption("Бой ×" + str(combat_speed()).replace(".",","),1070,670,185,34,18,GOLD,2)
+	button("Сброс камеры",18,92,155,40,reset_camera,false,16)
 	var log_y=510 if lab_active else 590
 	var log_x=650 if lab_active else 18
 	var log_w=610 if lab_active else 1035
-	panel(log_x,log_y,log_w,122,"101d2ae6","567175")
+	panel(log_x,log_y,log_w,122,"101d2ae6","567175").mouse_filter=Control.MOUSE_FILTER_STOP
 	combat_summary=caption("",log_x+10,log_y+4,log_w-20,42,14,GOLD)
 	combat_log=caption("",log_x+10,log_y+46,log_w-20,72,15,TEXT)
 	combat_log.vertical_alignment=VERTICAL_ALIGNMENT_TOP
@@ -954,21 +972,25 @@ const ACTIVE_NAMES={
 
 func _unhandled_input(event):
 	if page!="fight" or not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_LEFT or not event.pressed:return
+	if hud_blocks_camera(event.position,hud):return
+	pick_fighter(event.position)
+	get_viewport().set_input_as_handled()
+
+func pick_fighter(position: Vector2):
 	var nearest=null
-	var distance=32.0
+	var distance=clampf(32.0 * world.view_size / world.camera.size,18.0,64.0)
 	for i in world.models.size():
 		var a=game.actors[i]
 		var model=world.models[i]
 		if a.hp<=0 or not model.visible:continue
 		var feet=world.camera.unproject_position(model.position)
 		var head=world.camera.unproject_position(model.position+Vector3.UP*model.get_meta("health_height",2.0))
-		var gap=event.position.distance_to(Geometry2D.get_closest_point_to_segment(event.position,feet,head))
+		var gap=position.distance_to(Geometry2D.get_closest_point_to_segment(position,feet,head))
 		if gap<distance:
 			distance=gap
 			nearest=a
 	if nearest!=null:
 		inspect_fighter(nearest)
-		get_viewport().set_input_as_handled()
 
 func inspect_fighter(a):
 	inspected_actor=a
@@ -1011,7 +1033,8 @@ func update_fight_inspector():
 	var active=d.get("manaCosts",{}).keys()
 	if d.id=="boar":active.append("boar")
 	for id in active:
-		var wait=maxf(game.ability_cooldown(a,id),game.rules.initialAbilityDelay-game.elapsed)
+		var wait=game.ability_cooldown(a,id)
+		if not game.abilities_ready():wait=maxf(wait,game.rules.initialAbilityDelay-game.elapsed)
 		var remaining="%s с" % combat_number(ceilf(wait*10.0-0.00001)/10.0) if wait>0.00001 else "готово"
 		lines.append("%s · %s" % [ACTIVE_NAMES.get(id,id),remaining])
 	var current="\n".join(lines)+"\n\n"+fight_inspector_description
@@ -1246,6 +1269,10 @@ func proceed():
 		else:setup()
 
 func _process(dt):
+	if page in ["setup","fight"]:
+		world.smooth_camera(dt,page=="fight")
+		if page=="setup" and (projected_camera!=world.camera.transform or projected_size!=world.camera.size):
+			project_cells()
 	world.playback_speed = 0.0 if lab_active and (lab_paused or page=="lab_result") else combat_speed()
 	if page == "setup":
 		game.advance(dt)
@@ -1255,6 +1282,7 @@ func _process(dt):
 			update_clock()
 	elif page == "fight":
 		if lab_active and lab_paused:
+			draw_fight()
 			return
 		# Avoid a long catch-up loop on mobile after resuming an endless fight.
 		var frame_time=minf(dt,0.5) if game.survival and game.survival.bonus else dt
@@ -1449,20 +1477,15 @@ func lab_picker():
 		option.item_selected.connect(set_lab_movement.bind(side))
 	lab_details(lab_left,330)
 	lab_details(lab_right,656)
-	if "summon_ent" in game.db[lab_left].skills or "summon_ent" in game.db[lab_right].skills:
-		button("Начать проверку",330,626,294,62,start_lab,true,21)
-		button("Тест призыва энта",656,626,294,62,start_lab.bind(true),false,21).name="EntPreview"
-		caption("Первый призыв при наличии цели · обычно через %s с, в тесте через %s с" % [combat_number(Game.ElfRules.FIRST_ENT_DELAY),combat_number(game.rules.initialAbilityDelay)],230,692,820,24,16,DIM,1)
-	else:
-		button("Начать проверку",407,626,466,62,start_lab,true,25)
-		caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
+	button("Начать проверку",407,626,466,62,start_lab,true,25)
+	caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
 
 func set_lab_movement(index,side):
 	if page!="lab_picker":return
 	var id=lab_left if side==0 else lab_right
 	lab_movement[side]=Game.MovementRules.normalize(Game.MovementRules.TACTICS.keys()[index],game.db[id],side==0 and int(game.db[id].faction)!=FactionRules.CREATURES)
 
-func start_lab(preview_ent=false):
+func start_lab():
 	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
 	lab_paused=false
 	game=Game.new(2,Game.MODE_LAB)
@@ -1470,21 +1493,15 @@ func start_lab(preview_ent=false):
 	game.rng.seed=1
 	game.spawn(lab_left,0,Vector2(0,4),"nearest",true,lab_movement[0])
 	game.spawn(lab_right,1,Vector2(0,-4),"nearest",true,lab_movement[1])
-	lab_ent_preview=preview_ent
-	if preview_ent:
-		# Only skip the initial ent timer. Normal casting still validates mana,
-		# target, status, global delay and all subsequent cooldowns.
-		for actor in game.actors:
-			if "summon_ent" in actor.d.skills:actor.elf_cool.ent=0.0
 	show_fight()
 
 func lab_battle_controls():
-	panel(0,0,1280,84,INK,"354e5c",0)
-	caption("Тест призыва энта" if lab_ent_preview else "Проверка юнитов",18,16,270,50,22,GOLD,0,bold)
+	panel(0,0,1280,84,INK,"354e5c",0).mouse_filter=Control.MOUSE_FILTER_STOP
+	caption("Проверка юнитов",18,16,270,50,22,GOLD,0,bold)
 	caption(game.db[lab_left].name+"  /  "+game.db[lab_right].name,290,16,668,50,22,TEXT,1)
 	button("Выбрать бойцов",1000,16,258,52,lab_picker,false,20)
 	lab_pause_button=button("Пауза",20,642,174,54,lab_toggle_pause)
-	button("Повторить",208,642,184,54,start_lab.bind(lab_ent_preview))
+	button("Повторить",208,642,184,54,start_lab)
 	lab_speed_button=button("Скорость ×"+str(lab_speed).replace(".",","),407,642,228,54,lab_change_speed)
 
 func lab_toggle_pause():
@@ -1510,12 +1527,144 @@ func lab_result():
 			living[a.side]+=1
 	var winner="Ничья" if health[0]<=0 and health[1]<=0 else "Победитель: "+game.db[lab_left if game.won else lab_right].name
 	panel(238,164,804,397,"101d2af7","c7a263",14)
-	caption("Тест призыва энта" if lab_ent_preview else "Результат проверки",260,182,760,50,26,DIM,1)
+	caption("Результат проверки",260,182,760,50,26,DIM,1)
 	caption(winner,260,235,760,70,31,GOLD,1,serif)
 	caption("Время боя: %s с" % str(snappedf(game.elapsed,0.1)).trim_suffix(".0").replace(".",","),260,316,760,38,21,TEXT,1)
 	caption("Выживших: %d / %d  ·  Осталось здоровья: %s / %s" % [living[0],living[1],str(snappedf(health[0],0.1)).trim_suffix(".0").replace(".",","),str(snappedf(health[1],0.1)).trim_suffix(".0").replace(".",",")],260,360,760,40,19,DIM,1)
 	caption("Ваши: "+combat_side_total(0),260,402,760,24,16,GOLD,1)
 	caption("Враг: "+combat_side_total(1),260,427,760,24,16,DIM,1)
-	button("Повторить",264,457,226,62,start_lab.bind(lab_ent_preview),true,22)
+	button("Повторить",264,457,226,62,start_lab,true,22)
 	button("Другие бойцы",510,457,250,62,lab_picker,false,22)
 	button("В меню",780,457,236,62,menu,false,22)
+
+func confirm_sale(cell: int):
+	var refund = game.sale_quote(cell)
+	if refund < 0 or is_instance_valid(sell_overlay):
+		return
+	var match_at_quote = game
+	var slot = game.board[cell]
+	var id: String = slot.id
+	# Cover the entire HUD so confirmation also captures taps outside the dialog.
+	sell_overlay = panel(0,0,1280,720,"091723aa","091723",0)
+	sell_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	sell_overlay.z_index = 5
+	var box = panel(367,247,546,226,"101d2a","c7a263",14)
+	box.reparent(sell_overlay)
+	var prompt = caption("Продать %s за %d золота?" % [game.db[id].name,refund],390,271,500,91,23,TEXT,1)
+	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt.reparent(sell_overlay)
+	var accept = button("Продать",396,384,231,58,func():
+		if page == "setup" and is_same(game, match_at_quote) and game.sell(cell,slot,id,refund):
+			selected = -1
+			item = ""
+			draw_board()
+		else:
+			close_sale()
+	,true)
+	accept.reparent(sell_overlay)
+	button("Отмена",651,384,231,58,close_sale).reparent(sell_overlay)
+
+func close_sale():
+	if is_instance_valid(sell_overlay):
+		hud.remove_child(sell_overlay)
+		sell_overlay.queue_free()
+	sell_overlay = null
+
+func reset_camera():
+	world.reset_camera(page == "fight")
+	if page == "setup":
+		project_cells()
+
+func project_cells():
+	projected_camera = world.camera.transform
+	projected_size = world.camera.size
+	for i in cell_buttons.size():
+		var origin = world.tiles[i].position
+		var point = world.camera.unproject_position(origin)
+		var width = absf(world.camera.unproject_position(origin + Vector3.RIGHT * 0.59).x - point.x)
+		var height = absf(world.camera.unproject_position(origin + Vector3.BACK * 0.59).y - point.y)
+		cell_buttons[i].position = point - Vector2(width,height)
+		cell_buttons[i].size = Vector2(width,height) * 2
+
+func hud_blocks_camera(position: Vector2, parent: Node) -> bool:
+	for child in parent.get_children():
+		if child is Control and child.is_visible_in_tree():
+			if child is OptionButton and child.get_popup().visible:
+				return true
+			if child.mouse_filter != Control.MOUSE_FILTER_IGNORE and not child.is_in_group("deployment_cell"):
+				if child.get_global_rect().has_point(position):
+					return true
+			if hud_blocks_camera(position,child):
+				return true
+	return false
+
+func _input(event):
+	var camera_page = page in ["setup","fight"]
+	if event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			camera_mouse_drag = event.pressed and camera_page and not hud_blocks_camera(event.position,hud)
+			if camera_mouse_drag:
+				get_viewport().set_input_as_handled()
+		elif camera_page and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			if not hud_blocks_camera(event.position,hud):
+				world.zoom_camera(0.87 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0/0.87,page=="fight")
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and camera_mouse_drag:
+		if not (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+			camera_mouse_drag = false
+		elif camera_page and not hud_blocks_camera(event.position,hud):
+			world.pan_camera(event.relative,page=="fight")
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
+		handle_field_touch(event,camera_page)
+	elif event is InputEventScreenDrag and field_touches.has(event.index):
+		move_field_touch(event,camera_page)
+	elif event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		if not field_touches.is_empty() or (camera_page and ui_touches.is_empty() and not hud_blocks_camera(event.position,hud)):
+			get_viewport().set_input_as_handled()
+
+func handle_field_touch(event: InputEventScreenTouch, camera_page: bool):
+	if event.pressed:
+		if not field_touches.is_empty():
+			gesture_consumed = true
+		elif not camera_page or not ui_touches.is_empty() or hud_blocks_camera(event.position,hud):
+			ui_touches[event.index] = true
+			return
+		else:
+			gesture_consumed = false
+			touch_start = event.position
+		field_touches[event.index] = event.position
+	elif ui_touches.erase(event.index):
+		return
+	elif field_touches.erase(event.index):
+		if field_touches.is_empty() and not gesture_consumed and not event.canceled and camera_page:
+			if event.position.distance_to(touch_start)<14 and not hud_blocks_camera(event.position,hud):
+				if page == "fight":
+					pick_fighter(event.position)
+				else:
+					for i in cell_buttons.size():
+						if cell_buttons[i].get_global_rect().has_point(event.position):
+							cell_clicked(i)
+							break
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func move_field_touch(event: InputEventScreenDrag, camera_page: bool):
+	var old = field_touches[event.index]
+	field_touches[event.index] = event.position
+	get_viewport().set_input_as_handled()
+	if event.position.distance_to(touch_start)>=14:
+		gesture_consumed = true
+	if field_touches.size() != 2 or not camera_page:
+		return
+	for index in field_touches:
+		if index == event.index:
+			continue
+		var other = field_touches[index]
+		if hud_blocks_camera(event.position,hud) or hud_blocks_camera(other,hud) or hud_blocks_camera(old,hud):
+			return
+		var span = event.position.distance_to(other)
+		if span > 8:
+			world.zoom_camera(old.distance_to(other)/span,page=="fight")
+		world.pan_camera((event.position-old)*0.5,page=="fight")

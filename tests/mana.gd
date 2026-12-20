@@ -242,19 +242,28 @@ func test_ui():
 	root.push_input(tap,true)
 	check(app.fight_inspector_text!=null,"battle HUD can select the unit")
 	if app.fight_inspector_text!=null:
-		check(app.fight_inspector_text.text.contains("75 / 150") and app.fight_inspector_text.text.contains("Цепная молния · 10 с"),"battle card shows live mana and cooldown")
+		check(app.fight_inspector_text.text.contains("75 / 150") and app.fight_inspector_text.text.contains("Цепная молния · 2 с"),"battle card shows live mana and cooldown")
 		app.game.advance(1.001)
 		app.draw_fight()
-		check(app.fight_inspector_text.text.contains("77 / 150") and app.fight_inspector_text.text.contains("Цепная молния · 9 с"),"battle card updates in simulation time")
+		check(app.fight_inspector_text.text.contains("77 / 150") and app.fight_inspector_text.text.contains("Цепная молния · 1 с"),"battle card updates in simulation time")
 	app.queue_free()
 	await root.get_node("AudioManager").shutdown()
 
 func run():
 	var g=Game.new()
+	check(not Game.FactionRules.allowed(1),"orcs stay locked")
 	check(EXPECTED.size()==33 and g.rules.initialAbilityDelay==2 and g.rules.battleSpeed==0.75,"roster, warmup and battle speed")
 	for d in g.db.values():
 		var a=g.spawn(d.id,0,Vector2.ZERO)
 		check(a.has("mana")==EXPECTED.has(d.id),d.id+" mana eligibility")
+		var abilities=d.get("manaCosts",{}).keys()
+		for skill in ["rage","boar"]:
+			if skill in d.skills or d.id==skill:abilities.append(skill)
+		for ability in abilities:
+			g.elapsed=1.95
+			check(g.ability_cooldown(a,ability)==0 and not g.can_use_ability(a,ability),d.id+" initial gate "+ability)
+			g.elapsed=2.0
+			check(g.can_use_ability(a,ability),d.id+" ready at two seconds "+ability)
 		if not EXPECTED.has(d.id):continue
 		var expected=EXPECTED[d.id]
 		check(a.mana==expected[0] and d.manaRegen==expected[1] and d.manaCosts.size()==expected.size()-2,d.id+" initial values")

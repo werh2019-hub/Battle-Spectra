@@ -106,7 +106,7 @@ func buy(cell, id):
 		return false
 	if not army_limit_available(id):return false
 	preparation_undo.clear()
-	board[cell] = {"id":id, "targetPriority":"nearest", "movementTactic":"direct"}
+	board[cell] = {"id":id, "targetPriority":"nearest", "movementTactic":"direct", "goldInvested":int(d.cost)}
 	gold -= int(d.cost)
 	return true
 
@@ -119,11 +119,54 @@ func upgrade(cell, id):
 	if db[id].cost > gold:return false
 	preparation_undo.clear()
 	var previous=board[cell].get("movementTactic","direct")
+	board[cell].goldInvested = invested_gold(board[cell]) + int(db[id].cost)
 	board[cell].id = id
 	board[cell].movementTactic=get_movement_tactic(board[cell])
 	if previous=="kite" and board[cell].movementTactic=="direct":
 		last_error="Дистанционный бой недоступен. Назначена прямая атака."
 	gold -= int(db[id].cost)
+	return true
+
+# Old armies have no ledger. Infer the cost only for a unique purchase path.
+func acquisition_costs(id: String, visiting: Array) -> Array:
+	if id in visiting or not db.has(id):
+		return []
+	var unit = db[id]
+	var costs = [int(unit.cost)] if unit.shop else []
+	for parent in rules.units:
+		if parent.faction == unit.faction and id in parent.next:
+			for previous in acquisition_costs(parent.id, visiting + [id]):
+				costs.append(previous + int(unit.cost))
+				if costs.size() > 1:
+					return costs
+	return costs
+
+func invested_gold(slot: Dictionary) -> int:
+	if slot.has("goldInvested"):
+		return maxi(0, int(slot.goldInvested))
+	var costs = acquisition_costs(slot.id, [])
+	return costs[0] if costs.size() == 1 else 0
+
+func sale_quote(cell: int) -> int:
+	if phase != PREP or mode == MODE_LAB or not FactionRules.allowed(faction):
+		return -1
+	if cell < 0 or cell >= board.size() or board[cell] == null:
+		return -1
+	var slot = board[cell]
+	var unit = db.get(slot.id)
+	if unit == null or unit.faction != faction or slot.get("summoned", false):
+		return -1
+	return floori(invested_gold(slot) / 2.0)
+
+func sell(cell: int, expected_slot: Dictionary, expected_id: String, expected_quote: int) -> bool:
+	var refund = sale_quote(cell)
+	if refund < 0 or refund != expected_quote or not is_same(board[cell], expected_slot):
+		return false
+	if board[cell].id != expected_id:
+		return false
+	board[cell] = null
+	preparation_undo.clear()
+	gold += refund
 	return true
 
 func army_limit_available(id):
@@ -236,7 +279,7 @@ func spawn(id, side, pos, priority = "nearest",bounty_eligible=true,movement_tac
 	if a.d.has("maxMana"):a.mana=float(a.d.maxMana)
 	if id == "harpy":
 		a.flight = 99999.0
-	a.human_cool={"heal":10.0,"lightning":10.0,"water":15.0,"revive":15.0}
+	a.human_cool={"heal":0.0,"lightning":0.0,"water":0.0,"revive":0.0}
 	a.aura_damage=1.0
 	a.aura_rate=1.0
 	a.aura_armor=0.0
