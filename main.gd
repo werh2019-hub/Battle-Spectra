@@ -62,6 +62,7 @@ var order_field="targetPriority"
 var order_value=""
 var lab_movement=["direct","direct"]
 var lab_paused=false
+var lab_ent_preview=false
 var lab_speed=0.75
 var lab_pause_button
 var lab_speed_button
@@ -660,7 +661,11 @@ func ability_text(id):
 				"elf_roots":
 					var mass=id=="nature_lord"
 					description="%s\nОбездвиживает %s на %s с, нанося %s урон/с." % ["Массовые корни" if mass else "Опутывающие корни","до трёх противников" if mass else "противника",3 if id=="elf_druid" else 5,2 if mass else 1]
-				"summon_ent":description="Призыв %s\nПризывает энта: %s HP, урон %s, защита %s. Сражается до гибели или конца боя." % (["древнего энта",25,6,3] if id=="nature_lord" else ["энта",10,3,1])
+				"summon_ent":
+					var ancient=id=="nature_lord"
+					var ent=game.db["ancient_ent" if ancient else "small_ent"]
+					var first=game.rules.initialAbilityDelay if lab_active and lab_ent_preview and page=="fight" else Game.ElfRules.FIRST_ENT_DELAY
+					description="Призыв %s\nПервый призыв через %s с, если противник в радиусе атаки. %s HP, урон %s, защита %s. Сражается до гибели или конца боя." % ["древнего энта" if ancient else "малого энта",combat_number(first),ent.hp,ent.damage,ent.armor]
 			descriptions.append(ability_annotation(d,skill,description))
 		return "\n\n".join(descriptions) if descriptions.size() else "Способностей нет."
 	var full = {
@@ -1444,15 +1449,20 @@ func lab_picker():
 		option.item_selected.connect(set_lab_movement.bind(side))
 	lab_details(lab_left,330)
 	lab_details(lab_right,656)
-	button("Начать проверку",407,626,466,62,start_lab,true,25)
-	caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
+	if "summon_ent" in game.db[lab_left].skills or "summon_ent" in game.db[lab_right].skills:
+		button("Начать проверку",330,626,294,62,start_lab,true,21)
+		button("Тест призыва энта",656,626,294,62,start_lab.bind(true),false,21).name="EntPreview"
+		caption("Первый призыв при наличии цели · обычно через %s с, в тесте через %s с" % [combat_number(Game.ElfRules.FIRST_ENT_DELAY),combat_number(game.rules.initialAbilityDelay)],230,692,820,24,16,DIM,1)
+	else:
+		button("Начать проверку",407,626,466,62,start_lab,true,25)
+		caption("Способности, призывы и улучшенные юниты доступны. Наград за проверку нет.",320,694,640,22,14,DIM,1)
 
 func set_lab_movement(index,side):
 	if page!="lab_picker":return
 	var id=lab_left if side==0 else lab_right
 	lab_movement[side]=Game.MovementRules.normalize(Game.MovementRules.TACTICS.keys()[index],game.db[id],side==0 and int(game.db[id].faction)!=FactionRules.CREATURES)
 
-func start_lab():
+func start_lab(preview_ent=false):
 	if not game.lab_allowed(lab_left) or not game.lab_allowed(lab_right):return
 	lab_paused=false
 	game=Game.new(2,Game.MODE_LAB)
@@ -1460,15 +1470,21 @@ func start_lab():
 	game.rng.seed=1
 	game.spawn(lab_left,0,Vector2(0,4),"nearest",true,lab_movement[0])
 	game.spawn(lab_right,1,Vector2(0,-4),"nearest",true,lab_movement[1])
+	lab_ent_preview=preview_ent
+	if preview_ent:
+		# Only skip the initial ent timer. Normal casting still validates mana,
+		# target, status, global delay and all subsequent cooldowns.
+		for actor in game.actors:
+			if "summon_ent" in actor.d.skills:actor.elf_cool.ent=0.0
 	show_fight()
 
 func lab_battle_controls():
 	panel(0,0,1280,84,INK,"354e5c",0)
-	caption("Проверка юнитов",18,16,270,50,25,GOLD,0,bold)
+	caption("Тест призыва энта" if lab_ent_preview else "Проверка юнитов",18,16,270,50,22,GOLD,0,bold)
 	caption(game.db[lab_left].name+"  /  "+game.db[lab_right].name,290,16,668,50,22,TEXT,1)
 	button("Выбрать бойцов",1000,16,258,52,lab_picker,false,20)
 	lab_pause_button=button("Пауза",20,642,174,54,lab_toggle_pause)
-	button("Повторить",208,642,184,54,start_lab)
+	button("Повторить",208,642,184,54,start_lab.bind(lab_ent_preview))
 	lab_speed_button=button("Скорость ×"+str(lab_speed).replace(".",","),407,642,228,54,lab_change_speed)
 
 func lab_toggle_pause():
@@ -1494,12 +1510,12 @@ func lab_result():
 			living[a.side]+=1
 	var winner="Ничья" if health[0]<=0 and health[1]<=0 else "Победитель: "+game.db[lab_left if game.won else lab_right].name
 	panel(238,164,804,397,"101d2af7","c7a263",14)
-	caption("Результат проверки",260,182,760,50,26,DIM,1)
+	caption("Тест призыва энта" if lab_ent_preview else "Результат проверки",260,182,760,50,26,DIM,1)
 	caption(winner,260,235,760,70,31,GOLD,1,serif)
 	caption("Время боя: %s с" % str(snappedf(game.elapsed,0.1)).trim_suffix(".0").replace(".",","),260,316,760,38,21,TEXT,1)
 	caption("Выживших: %d / %d  ·  Осталось здоровья: %s / %s" % [living[0],living[1],str(snappedf(health[0],0.1)).trim_suffix(".0").replace(".",","),str(snappedf(health[1],0.1)).trim_suffix(".0").replace(".",",")],260,360,760,40,19,DIM,1)
 	caption("Ваши: "+combat_side_total(0),260,402,760,24,16,GOLD,1)
 	caption("Враг: "+combat_side_total(1),260,427,760,24,16,DIM,1)
-	button("Повторить",264,457,226,62,start_lab,true,22)
+	button("Повторить",264,457,226,62,start_lab.bind(lab_ent_preview),true,22)
 	button("Другие бойцы",510,457,250,62,lab_picker,false,22)
 	button("В меню",780,457,236,62,menu,false,22)

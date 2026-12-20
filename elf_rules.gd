@@ -19,8 +19,10 @@ const TEXT={
  "wind_gust":"Порыв ветра\nНаносит цели 5 магического урона и отбрасывает на 3 м.",
  "wind_cover":"Покров ветра\nСоюзники в радиусе 12 м получают +25% скорости передвижения и атаки на 6 с. Повторные эффекты обновляют время."
 }
+const FIRST_ENT_DELAY := 20.0
+
 static func initialize(a):
- a.elf_cool={"roots":10.0,"ent":20.0,"heal":15.0,"gust":10.0,"wind":15.0,"precision":10.0,"hail":15.0,"dash":8.0,"cloak":12.0}
+ a.elf_cool={"roots":10.0,"ent":FIRST_ENT_DELAY,"heal":15.0,"gust":10.0,"wind":15.0,"precision":10.0,"hail":15.0,"dash":8.0,"cloak":12.0}
  a.attack_count=0
  a.blade_stacks=0
  a.blade_time=0.0
