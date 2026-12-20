@@ -1,6 +1,6 @@
 extends "res://unit_motion.gd"
 
-# Peasant and Footman share the same articulated model. The forward axis is +Z.
+# All human kits share the peasant rig. The forward axis is +Z.
 const GROUND_HEIGHT := 0.012
 const STRIDE := 0.84
 const CONTACT := 0.18
@@ -10,9 +10,14 @@ const THIGH := 0.395
 const SHIN := 0.315
 
 @onready var body: Node3D = $Body
+@onready var cloak: Node3D = get_node_or_null("Body/Cloak")
 @onready var head: Node3D = $Body/Head
 @onready var eyes: Node3D = $Body/Head/Eyes
-@onready var weapon: Node3D = $Body/RightArm/Hand/WeaponArm
+var stance := ""
+var cast_time := 10.0
+@onready var weapon: Node3D = $Body/LeftArm/Hand/WeaponArm if stance == "crossbow" else $Body/RightArm/Hand/WeaponArm
+@onready var muzzle: Marker3D = weapon.get_node_or_null("Muzzle")
+@onready var bolt: MeshInstance3D = weapon.get_node_or_null("Bolt")
 @onready var soldier := has_node("Body/LeftArm/Hand/Shield")
 var marker: MeshInstance3D
 var windup_rate := 1.0
@@ -55,6 +60,7 @@ var left: Arm
 var right: Arm
 
 func _ready():
+	if stance.is_empty():stance = "sword" if soldier else "fork"
 	left = Arm.new($Body/LeftArm, -1.0)
 	right = Arm.new($Body/RightArm, 1.0)
 	joints = [body, head, left.shoulder, left.elbow, left.hand, right.shoulder, right.elbow,
@@ -95,27 +101,86 @@ func standing_pose():
 	head.rotation = Vector3(-0.02 * breath - 0.08 * hit, -0.78 * turn, -0.025 * cycle)
 	step_leg($LeftLeg, -1, gait, hit)
 	step_leg($RightLeg, 1, gait + PI, hit)
+	if cloak:
+		cloak.scale.z = 1.0
+		cloak.rotation.x = 0.045 * (walking + cycle) + 0.1 * hit
 	weapon.position = Vector3.ZERO
-	if soldier:
-		# Lead with the shield, cut diagonally across the opponent and recover.
-		left.pose(Vector3(-0.06, -0.19 + 0.05 * draw, 0.35 - 0.025 * cycle - 0.10 * hit),
-			Vector3(0.04, -0.20 - 0.14 * hit, 0.06 * cycle))
-		right.pose(Vector3(0.15 + 0.09 * draw - 0.22 * hit, -0.29 + 0.40 * draw + 0.17 * hit - 0.13 * follow,
-			0.28 + 0.07 * cycle - 0.09 * draw + 0.15 * hit),
-			Vector3(0.29 - 0.72 * draw + 1.05 * hit + 0.55 * follow, 0.18 * hit, -0.20 - 0.84 * draw + 0.45 * hit))
-	else:
-		# Lower the tines into a straight thrust. The haft stays in the grip.
-		left.pose(Vector3(-0.143 - 0.10 * hit, -0.43 + 0.10 * hit, 0.105 - 0.18 * cycle - 0.20 * hit), Vector3.ZERO)
-		right.pose(Vector3(0.143 + 0.065 * draw - 0.035 * hit, -0.341 + 0.15 * draw + 0.14 * hit,
-			0.247 + 0.045 * cycle - 0.16 * draw + 0.17 * hit),
-			Vector3(0.02 + 0.24 * walking * (1.0 - hit) + 0.66 * draw + 1.42 * hit + 0.08 * follow, 0.05 * hit, 0.07 * hit))
+	var cast := smoothstep(0, 0.21, cast_time) * (1.0 - smoothstep(0.35, 0.76, cast_time))
+	match stance:
+		"crossbow":
+			aim_crossbow(draw, hit, follow, cycle)
+		"staff":
+			left.pose(Vector3(-0.115 + 0.18 * cast, -0.41 + 0.45 * cast + 0.21 * hit,
+				0.10 - 0.13 * cycle + 0.33 * cast + 0.18 * hit), Vector3(-0.4 * cast, 0, 0.28 * cast))
+			right.pose(Vector3(0.15 - 0.08 * hit, -0.31 + 0.13 * draw + 0.27 * hit + 0.37 * cast,
+				0.223 + 0.062 * cycle + 0.19 * hit), Vector3(0.05 - 0.28 * draw + 0.87 * hit - 0.13 * cast, 0.16 * hit, -0.05 - 0.27 * cast))
+		"spear", "axe", "banner":
+			if soldier or stance == "banner":
+				if soldier:raise_shield(draw, hit, cycle)
+				else:left.pose(Vector3(-0.13, -0.42, 0.12 - 0.18 * cycle - 0.19 * hit), Vector3.ZERO)
+				right.pose(Vector3(0.147 - 0.088 * hit, -0.32 + 0.15 * draw + 0.178 * hit,
+					0.23 + 0.04 * cycle - 0.20 * draw + 0.21 * hit),
+					Vector3(0.07 + 0.12 * walking + 0.65 * draw + 1.43 * hit, 0.11 * hit, -0.05))
+			else:
+				swing_polearm(draw, hit, follow, cycle)
+		"hammer":
+			raise_shield(draw, hit, cycle)
+			right.pose(Vector3(0.174 - 0.136 * hit, -0.27 + 0.53 * draw + 0.21 * hit - 0.15 * follow + 0.53 * cast,
+				0.274 + 0.065 * cycle - 0.14 * draw + 0.151 * hit), Vector3(0.22 - 1.06 * draw + 1.21 * hit + 0.48 * follow, 0.16 * hit, -0.281 + 0.13 * hit - 0.14 * cast))
+		"sword":
+			raise_shield(draw, hit, cycle)
+			right.pose(Vector3(0.15 + 0.09 * draw - 0.22 * hit, -0.29 + 0.40 * draw + 0.17 * hit - 0.13 * follow,
+				0.28 + 0.07 * cycle - 0.09 * draw + 0.15 * hit),
+				Vector3(0.29 - 0.72 * draw + 1.05 * hit + 0.55 * follow, 0.18 * hit, -0.20 - 0.84 * draw + 0.45 * hit))
+		"fork":
+			left.pose(Vector3(-0.143 - 0.10 * hit, -0.43 + 0.10 * hit, 0.105 - 0.18 * cycle - 0.20 * hit), Vector3.ZERO)
+			right.pose(Vector3(0.143 + 0.065 * draw - 0.035 * hit, -0.341 + 0.15 * draw + 0.14 * hit,
+				0.247 + 0.045 * cycle - 0.16 * draw + 0.17 * hit),
+				Vector3(0.02 + 0.24 * walking * (1.0 - hit) + 0.66 * draw + 1.42 * hit + 0.08 * follow, 0.05 * hit, 0.07 * hit))
+
+func raise_shield(draw: float, hit: float, cycle: float):
+	left.pose(Vector3(-0.06, -0.19 + 0.05 * draw, 0.35 - 0.025 * cycle - 0.10 * hit),
+		Vector3(0.04, -0.20 - 0.14 * hit, 0.06 * cycle))
+
+# Grip points share one shaft. Turn the shoulders side-on to lunge and
+# sweep past contact with the axe, without sliding the actor on the field.
+func swing_polearm(draw: float, hit: float, follow: float, cycle: float):
+	var sweep := follow if stance == "axe" else 0.0
+	body.rotation.y = -0.19 + 0.43 * draw - 0.85 * hit - 0.46 * sweep - 0.05 * cycle
+	head.rotation.y = -0.82 * body.rotation.y
+	var grip := Vector3(0.152 + 0.084 * hit, -0.032 + 0.133 * draw - 0.065 * hit - 0.12 * sweep, 0.334 + 0.025 * cycle - 0.036 * draw + 0.085 * hit)
+	var axis := Vector3(0.611 + 0.29 * draw + 0.30 * hit, 0.76 - 0.49 * draw - 0.82 * hit - 0.19 * sweep,
+		0.14 + 0.16 * draw + 0.291 * hit).normalized()
+	var angle := Vector3(atan2(axis.z, axis.y), 0, -asin(axis.x))
+	right.pose(grip - Vector3(0.312, 0, 0), angle)
+	left.pose(grip - 0.36 * axis + Vector3(0.312, 0, 0), angle)
+
+func aim_crossbow(draw: float, hit: float, follow: float, cycle: float):
+	var raise := smoothstep(0, CONTACT, attack_time) * (1.0 - smoothstep(0.29, 0.58, attack_time))
+	var reload := smoothstep(0.32, 0.58, attack_time) * (1.0 - smoothstep(0.62, 0.88, attack_time))
+	body.rotation.y = 0.09 + 0.04 * cycle - 0.08 * raise
+	head.rotation.y = -body.rotation.y
+	var grip := Vector3(-0.058, -0.16 + 0.17 * raise - 0.055 * reload, 0.343 + 0.03 * raise - 0.057 * follow + 0.018 * cycle)
+	var angle := Vector3(0.31 - 0.44 * raise - 0.16 * follow + 0.085 * reload, -body.rotation.y, 0.08 * cycle - 0.26 * reload)
+	var trigger := grip + Basis.from_euler(angle) * Vector3(0, -0.04, -0.242 + 0.21 * reload)
+	left.pose(grip + Vector3(0.312, 0, 0), angle)
+	right.pose(trigger - Vector3(0.312, 0, 0), Vector3(0.17 * draw, 0, -0.4))
+	bolt.visible = attack_time < CONTACT or attack_time > 0.61
+
+func play_ability(kind):
+	if kind in ["lightning", "water_ball", "blessing", "resurrection"]:
+		cast_time = 0.0
+	if kind in ["revive", "summon"]:
+		super.play_ability(kind)
 
 func animate_motion(distance, dt, _flying=false, stunned=false, _dazed=false):
 	if dt <= 0 or fallen or stunned:return
 	pose_time += dt
+	cast_time += dt
 	ability_time += dt
-	if ability_kind in ["revive", "summon"] and ability_time <= 0.6:
+	if ability_kind in ["revive", "summon"]:
 		scale = get_meta("base_scale", Vector3.ONE) * lerpf(0.45, 1.0, smoothstep(0, 0.45, ability_time))
+		if ability_time >= 0.45:ability_kind = ""
 	attack_time += dt * (windup_rate if attack_time < CONTACT else 1.0)
 	moving_distance += distance
 	gait = fposmod(moving_distance / STRIDE, 1.0) * TAU
@@ -127,7 +192,10 @@ func set_fallen(dead: bool):
 	fallen = dead
 	death_time = 0.0
 	if marker:marker.visible = not dead
-	if dead:attack_time = 10.0
+	if dead:
+		attack_time = 10.0
+		cast_time = 10.0
+		ability_kind = ""
 	walking = 0.0
 	moving_distance = 0.0
 	gait = 0.0
@@ -158,11 +226,27 @@ func advance_collapse(dt: float):
 	eyes.scale.y = 1.0 - 0.86 * smoothstep(0.04, 0.22, t)
 	place_leg($LeftLeg, -1, 0.05 + 0.12 * buckle + 0.43 * drop, 0.032 * drop, -1.03 * drop, 0.25 * buckle)
 	place_leg($RightLeg, 1, -0.05 + 0.12 * buckle + 0.625 * drop, 0.037 * drop, -1.41 * drop, 0.13 * buckle)
-	left.pose(Vector3(-0.16 - 0.15 * buckle, -0.33 + 0.11 * buckle, 0.18 + 0.18 * reach - 0.26 * settle),
-		Vector3(0.10, -0.5 * settle, 0.31 * buckle))
 	right.pose(Vector3(0.14 + 0.22 * buckle, -0.32 + 0.14 * buckle, 0.24 + 0.08 * reach - 0.32 * settle),
 		Vector3((0.14 if soldier else -0.42) * reach * (1.0 - drop) - 0.08 * drop, 0, (-0.34 if soldier else 0.05) * buckle))
-	weapon.position.z = (-0.09 if soldier else -0.156) * settle
+	# Flatten the cloth under the back. A staff, hammer and stock settle at
+	# different heights so that their thickest detail rests on the floor.
+	if cloak:
+		cloak.rotation.x = 0.0
+		cloak.scale.z = 1.0 - 0.85 * drop
+	if stance == "crossbow":
+		left.pose(Vector3(-0.22 - 0.16 * buckle, -0.18, 0.21 - 0.24 * settle),
+			Vector3(1.605 * drop, 0.0, 0.04 * buckle))
+		weapon.position = Vector3(-0.23, -0.112, 0) * settle
+	else:
+		left.pose(Vector3(-0.16 - 0.15 * buckle, -0.33 + 0.11 * buckle, 0.18 + 0.18 * reach - 0.26 * settle),
+			Vector3(0.10, -0.5 * settle, 0.31 * buckle))
+		var rest := -0.09 if soldier else -0.156
+		match stance:
+			"hammer":rest = -0.019
+			"staff":rest = -0.048
+			"axe":rest = -0.091
+			"banner", "spear":rest = -0.108
+		weapon.position.z = rest * settle
 	if t < 0.18:
 		var blend := smoothstep(0.0, 0.18, t)
 		for i in joints.size():

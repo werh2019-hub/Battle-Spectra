@@ -195,12 +195,18 @@ func consume(game,models):
 	for event in game.ability_events:
 		if event.seq<=last_event:
 			continue
-		emit_ability(event)
+		var tip=null
+		if event.kind in ["lightning","water_ball"] and event.actor>=0 and event.actor<models.size():
+			tip=models[event.actor].get("muzzle")
+		emit_ability(event,tip)
+		var caster=event.get("caster",-1)
+		if caster>=0 and caster<models.size() and game.actors[caster].hp>0:
+			models[caster].play_ability("resurrection" if event.kind=="revive" else "blessing")
 		if event.kind!="lifesteal" and event.actor>=0 and event.actor<models.size() and game.actors[event.actor].hp>0:
 			models[event.actor].play_ability(event.kind)
 		last_event=event.seq
 
-func emit_ability(event):
+func emit_ability(event,tip=null):
 	while bursts.size()>=96:
 		var old=bursts.pop_front()
 		old.node.queue_free()
@@ -212,12 +218,13 @@ func emit_ability(event):
 	var mat=material(human_colors.get(kind,COLORS.get(kind,"ceb1e7")))
 	var parts=[]
 	if kind=="lightning":
-		var delta=event.to-event.from
+		var origin=node.to_local(tip.global_position) if tip else Vector3.UP*1.2
+		var target=Vector3(event.to.x,1.2,event.to.y)-node.position
 		for i in 8:
 			var t=float(i)/8
 			var u=float(i+1)/8
-			var start=Vector3(delta.x*t,1.2+sin(i*2.4)*0.14,delta.y*t)
-			var end=Vector3(delta.x*u,1.2+sin((i+1)*2.4)*0.14,delta.y*u)
+			var start=origin.lerp(target,t)+Vector3.UP*sin(i*2.4)*0.14
+			var end=origin.lerp(target,u)+Vector3.UP*sin((i+1)*2.4)*0.14
 			var shape=CylinderMesh.new()
 			shape.height=start.distance_to(end)
 			shape.top_radius=0.025
@@ -226,6 +233,7 @@ func emit_ability(event):
 			var segment=mesh(node,shape,mat,(start+end)*0.5)
 			segment.quaternion=Quaternion(Vector3.UP,(end-start).normalized())
 	elif kind=="water_ball":
+		node.position=to_local(tip.global_position) if tip else node.position+Vector3.UP*1.1
 		parts.append(orb(node,mat,0.25))
 	elif kind in ["purify","cleave","water_splash"]:
 		if kind=="cleave":node.position=Vector3(event.to.x,0.035,event.to.y)
@@ -268,7 +276,7 @@ func _process(dt):
 			var part=b.parts[i]
 			var a=i*TAU/maxi(1,b.parts.size())
 			if b.kind=="water_ball":
-				part.position=Vector3(direction.x*t,1.1+sin(t*PI)*0.3,direction.y*t)
+				part.position=(Vector3(b.to.x,1.1,b.to.y)-b.node.position)*t+Vector3.UP*sin(t*PI)*0.3
 				part.scale=Vector3.ONE*(0.8+t*0.4)
 			elif b.kind in ["purify","cleave","water_splash"]:
 				part.scale=Vector3.ONE*maxf(0.01,b.radius*t)

@@ -68,6 +68,8 @@ static func cast(game,a):
 			if purify:
 				clear_debuffs(patient)
 				game.ability_visual("purify",patient)
+			# A combined heal and cleanse has a single casting gesture.
+			game.ability_events[-1].caster=a.actor_id
 	if "divine_revive" in skills and game.can_use_ability(a,"divine_revive"):
 		var dead=game.actors.filter(func(v):return v.hp<=0 and v.side==game.team(a))
 		if not dead.is_empty() and game.activate_ability(a,"divine_revive"):
@@ -77,6 +79,7 @@ static func cast(game,a):
 			revived.cast_left=0
 			clear_debuffs(revived)
 			game.ability_visual("revive",revived)
+			game.ability_events[-1].caster=a.actor_id
 	var chain="chain_lightning" in skills
 	var lightning_id="chain_lightning" if chain else "lightning"
 	if (chain or "lightning" in skills) and game.can_use_ability(a,lightning_id):

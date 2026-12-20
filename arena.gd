@@ -2,10 +2,7 @@ extends Node3D
 const AbilityFX=preload("res://ability_fx.gd")
 const BonesMotion=preload("res://models/bones_motion.gd")
 const MilitiaMotion=preload("res://models/militia_motion.gd")
-const MILITIA={
-	"farmer": preload("res://models/peasant.tscn"),
-	"footman": preload("res://models/footman.tscn")
-}
+const Humans=preload("res://models/human_units.gd")
 const UnitMotion=preload("res://unit_motion.gd")
 const LowpolyWorld=preload("res://lowpoly_world.gd")
 const LowpolyUnits=preload("res://lowpoly_units.gd")
@@ -126,27 +123,25 @@ func clear():
 
 func figure(id,pos,side=0):
 	var model
-	if MILITIA.has(id):
-		model=MILITIA[id].instantiate()
+	if Humans.KITS.has(id):
+		model=Humans.create(id)
 	else:
 		model=Node3D.new()
 		model.set_script(BonesMotion if id=="bones" else UnitMotion)
 	pieces.add_child(model)
 	model.position=Vector3(pos.x,0.055,pos.y)
 	model.set_meta("visual_style","low_poly")
-	if model is MilitiaMotion:
-		model.set_meta("unit_id",id)
-	elif id=="bones":
+	if id=="bones":
 		model.mount()
 	elif id in ["slime","tiny","boar","wolf","pup","bear","cub","spider","dragon","harpy"]:
 		LowpolyUnits.creature(model,id)
-	else:
+	elif not model is MilitiaMotion:
 		LowpolyUnits.build(model,id)
 	var marker=LowpolyBuilder.new()
 	marker.ring(Vector3(0,0.006,0),0.42,"b85b4b" if side else "67aaa7")
 	var ring=marker.finish(model)
 	if model is BonesMotion or model is MilitiaMotion:model.marker=ring
-	var heights={"slime":0.7,"tiny":0.7,"wolf":1.2,"boar":1.4,"pup":1.2,"bear":1.25,"cub":1.25,"spider":0.8,"dragon":1.55,"harpy":1.55}
+	var heights={"commander":2.35,"knight":2.35,"paladin":2.2,"slime":0.7,"tiny":0.7,"wolf":1.2,"boar":1.4,"pup":1.2,"bear":1.25,"cub":1.25,"spider":0.8,"dragon":1.55,"harpy":1.55}
 	model.set_meta("base_scale",model.scale)
 	model.set_meta("health_height",heights.get(id,2.1)*model.scale.y+0.16)
 	model.animate_motion(0,0)
@@ -454,7 +449,7 @@ func _process(dt):
 				if e.kind in ["arrow","magic"] and e.source!=null:
 					var model=models[e.source.actor_id]
 					var path="Body/LeftArm/Hand/WeaponArm/Muzzle" if e.kind=="arrow" else "Body/LeftArm/Hand/Muzzle"
-					var muzzle=model.get_node_or_null(path)
+					var muzzle=model.muzzle if model is MilitiaMotion else model.get_node_or_null(path)
 					if muzzle:
 						e.from=muzzle.global_position
 					if e.target!=null:
