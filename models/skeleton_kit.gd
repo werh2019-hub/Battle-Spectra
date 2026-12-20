@@ -5,6 +5,7 @@ const Gear = preload("res://models/faction_motion.gd")
 const UNITS = ["warrior","archer","mage","necromancer","lich"]
 var unit: String
 var helm: MeshInstance3D
+var cloak: MeshInstance3D
 var mantle: MeshInstance3D
 var held: MeshInstance3D
 var shield: MeshInstance3D
@@ -38,6 +39,8 @@ func mount_kit(id: String):
 	offhand = rig.find_bone("UpperArm.R")
 	helm = attach_mesh(Gear.gear(id+"_helm"))
 	mantle = attach_mesh(Gear.gear(id+"_mantle"))
+	if id in ["necromancer","lich"]:
+		cloak = attach_mesh(Gear.gear(id+"_cloak"))
 	if id=="warrior":
 		held = attach_mesh(Gear.gear("rust"))
 		shield = attach_mesh(Gear.gear("crypt"))
@@ -95,6 +98,12 @@ func wear():
 	helm.transform = Transform3D(head_pose.basis*rig.get_bone_global_rest(skull).basis.inverse(),head_pose.origin)
 	var torso := rig.get_bone_global_pose(chest)
 	mantle.transform = Transform3D(torso.basis*rig.get_bone_global_rest(chest).basis.inverse(),torso.origin)
+
+	if cloak:
+		# Pin the collar to the chest, letting the long hem trail behind the stride.
+		var sway := sin(moving_distance*TAU/STRIDE)*0.044*float(walking)
+		var angles := Vector3(0.085*float(walking),mantle.rotation.y,sway)
+		cloak.transform = Transform3D(Basis.from_euler(angles),mantle.position)
 
 func dress():
 	# Turn side-on during the draw but keep the skull looking at the target.
@@ -157,6 +166,9 @@ func collapse_pose(seconds: float):
 	var settle := smoothstep(0.28,0.93,seconds)
 	# The mantle folds under the ribs. The detached helmet settles beside the skull.
 	mantle.transform = mantle.transform.interpolate_with(Transform3D(Basis(Vector3.RIGHT,-PI/2).scaled_local(Vector3(1,1,0.22)),Vector3(0,0.042,-0.12)),settle)
+	if cloak:
+		var flat := Basis(Vector3.RIGHT,-PI/2).scaled_local(Vector3(1,1,0.07))
+		cloak.transform = cloak.transform.interpolate_with(Transform3D(flat,Vector3(0,0.039,-0.39)),settle)
 	helm.transform = helm.transform.interpolate_with(Transform3D(Basis(Vector3.UP,-0.45),Vector3(-0.48,-helm.mesh.get_aabb().position.y,-0.55)),settle)
 	held.transform = drop_from.interpolate_with(rest,t)
 	if shield:
