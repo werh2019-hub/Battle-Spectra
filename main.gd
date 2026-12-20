@@ -200,7 +200,7 @@ func unit_portrait(id):
 func portrait(id):
 	if portrait_cache.has(id):
 		return portrait_cache[id]
-	if id in ["vampire","high_vampire"] or int(game.db[id].faction)==FactionRules.CREATURES:
+	if Arena.MILITIA.has(id) or id in ["vampire","high_vampire"] or int(game.db[id].faction)==FactionRules.CREATURES:
 		portrait_cache[id]=unit_portrait(id)
 		return portrait_cache[id]
 	var path="res://art3d/"+id+".png"
@@ -1258,7 +1258,7 @@ func _process(dt):
 		if game.phase == Game.RESULT:
 			if lab_active:
 				# Let the final collapse play on the test field before the blocking dialog.
-				if world.models.any(func(m):return m is Arena.BonesMotion and m.fallen and m.death_time<1.46):
+				if world.collapse_in_progress():
 					return
 				lab_result()
 			else:

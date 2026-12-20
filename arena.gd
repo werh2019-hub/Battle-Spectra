@@ -1,6 +1,11 @@
 extends Node3D
 const AbilityFX=preload("res://ability_fx.gd")
 const BonesMotion=preload("res://models/bones_motion.gd")
+const MilitiaMotion=preload("res://models/militia_motion.gd")
+const MILITIA={
+	"farmer": preload("res://models/peasant.tscn"),
+	"footman": preload("res://models/footman.tscn")
+}
 const UnitMotion=preload("res://unit_motion.gd")
 const LowpolyWorld=preload("res://lowpoly_world.gd")
 const LowpolyUnits=preload("res://lowpoly_units.gd")
@@ -120,12 +125,18 @@ func clear():
 	models.clear()
 
 func figure(id,pos,side=0):
-	var model=Node3D.new()
-	model.set_script(BonesMotion if id=="bones" else UnitMotion)
+	var model
+	if MILITIA.has(id):
+		model=MILITIA[id].instantiate()
+	else:
+		model=Node3D.new()
+		model.set_script(BonesMotion if id=="bones" else UnitMotion)
 	pieces.add_child(model)
 	model.position=Vector3(pos.x,0.055,pos.y)
 	model.set_meta("visual_style","low_poly")
-	if id=="bones":
+	if model is MilitiaMotion:
+		model.set_meta("unit_id",id)
+	elif id=="bones":
 		model.mount()
 	elif id in ["slime","tiny","boar","wolf","pup","bear","cub","spider","dragon","harpy"]:
 		LowpolyUnits.creature(model,id)
@@ -134,7 +145,7 @@ func figure(id,pos,side=0):
 	var marker=LowpolyBuilder.new()
 	marker.ring(Vector3(0,0.006,0),0.42,"b85b4b" if side else "67aaa7")
 	var ring=marker.finish(model)
-	if id=="bones":model.marker=ring
+	if model is BonesMotion or model is MilitiaMotion:model.marker=ring
 	var heights={"slime":0.7,"tiny":0.7,"wolf":1.2,"boar":1.4,"pup":1.2,"bear":1.25,"cub":1.25,"spider":0.8,"dragon":1.55,"harpy":1.55}
 	model.set_meta("base_scale",model.scale)
 	model.set_meta("health_height",heights.get(id,2.1)*model.scale.y+0.16)
@@ -299,6 +310,7 @@ func update_fight(game):
 	while models.size() < game.actors.size():
 		var a = game.actors[models.size()]
 		var model=unit_figure(a.d,a.pos,a.side)
+		if model is MilitiaMotion:model.position.y=MilitiaMotion.GROUND_HEIGHT
 		models.append(model)
 		models[-1].rotation.y=PI if a.side==0 else 0.0
 	ability_fx.consume(game,models)
@@ -313,7 +325,7 @@ func update_fight(game):
 		var a = game.actors[i]
 		var m = models[i]
 		ability_fx.update_unit(m,a)
-		if m is BonesMotion:
+		if m is BonesMotion or m is MilitiaMotion:
 			m.set_fallen(a.hp<=0)
 			if a.hp<=0:continue
 			m.windup_rate=game.attack_speed_factor(a)
@@ -335,7 +347,7 @@ func update_fight(game):
 		var blend = clampf(game.accumulator/game.STEP,0,1)
 		var rendered = a.previous_pos.lerp(a.pos,blend)
 		var hover = 1.7 if a.flight>0 else 0.0
-		var target_height = 0.055+hover
+		var target_height = (MilitiaMotion.GROUND_HEIGHT if m is MilitiaMotion else 0.055)+hover
 		var frame_dt = minf(get_process_delta_time(),0.1)
 		var smooth = 1.0-exp(-14.0*frame_dt)
 		var traveled=Vector2(m.position.x,m.position.z).distance_to(rendered)
@@ -408,9 +420,15 @@ func spark(at,magic):
 		m.rotation = Vector3(i*0.9,i*1.1,i*0.65)
 	effects.append({"node":node,"from":at,"to":at,"kind":"spark","age":0.0,"duration":0.18,"impact":true})
 
+func collapse_in_progress():
+	for model in models:
+		if model is BonesMotion and model.fallen and model.death_time<1.46:return true
+		if model is MilitiaMotion and model.fallen and model.death_time<MilitiaMotion.COLLAPSE_DURATION:return true
+	return false
+
 func _process(dt):
 	for model in models:
-		if model is BonesMotion and model.fallen:
+		if (model is BonesMotion or model is MilitiaMotion) and model.fallen:
 			model.advance_collapse(dt*playback_speed)
 	ability_fx.speed=playback_speed
 	if playback_speed<=0:
