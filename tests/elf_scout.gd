@@ -23,7 +23,7 @@ func run():
 	assert(scout is Scout and app.portrait("elf_scout") is ViewportTexture)
 	for id in actor.d.next:
 		var upgraded = arena.figure(id, Vector2.ZERO)
-		assert(not upgraded is Scout)
+		assert(upgraded.get_meta("unit_id")==id and upgraded.get_node("Body/Head").mesh!=scout.head.mesh)
 		upgraded.queue_free()
 	var leg = scout.get_node("LeftLeg")
 	var rest = leg.transform

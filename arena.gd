@@ -2,6 +2,8 @@ extends Node3D
 const AbilityFX=preload("res://ability_fx.gd")
 const BonesMotion=preload("res://models/bones_motion.gd")
 const MilitiaMotion=preload("res://models/militia_motion.gd")
+const FactionMotion=preload("res://models/faction_motion.gd")
+const SkeletonKit=preload("res://models/skeleton_kit.gd")
 const Humans=preload("res://models/human_units.gd")
 const ElfScout=preload("res://models/elf_scout.gd")
 const UnitMotion=preload("res://unit_motion.gd")
@@ -130,13 +132,21 @@ func figure(id,pos,side=0):
 		model=Humans.PEASANT.instantiate()
 		model.set_script(ElfScout)
 		model.equip()
+	elif FactionMotion.supports(id):
+		model=Humans.PEASANT.instantiate()
+		model.set_script(FactionMotion)
+		model.outfit(id)
+	elif id in SkeletonKit.UNITS:
+		model=SkeletonKit.new()
 	else:
 		model=Node3D.new()
 		model.set_script(BonesMotion if id=="bones" else UnitMotion)
 	pieces.add_child(model)
 	model.position=Vector3(pos.x,0.055,pos.y)
 	model.set_meta("visual_style","low_poly")
-	if id=="bones":
+	if model is SkeletonKit:
+		model.mount_kit(id)
+	elif id=="bones":
 		model.mount()
 	elif id in ["slime","tiny","boar","wolf","pup","bear","cub","spider","dragon","harpy"]:
 		LowpolyUnits.creature(model,id)
@@ -329,7 +339,7 @@ func update_fight(game):
 			m.set_fallen(a.hp<=0)
 			if a.hp<=0:continue
 			m.windup_rate=game.attack_speed_factor(a)
-		if a.d.has("lifesteal"):
+		if a.d.has("lifesteal") and not m is MilitiaMotion:
 			if a.hp<=0:
 				if not m.has_meta("fall"):
 					var fall=m.create_tween()
@@ -454,7 +464,7 @@ func _process(dt):
 				if e.kind in ["arrow","magic"] and e.source!=null:
 					var model=models[e.source.actor_id]
 					var path="Body/LeftArm/Hand/WeaponArm/Muzzle" if e.kind=="arrow" else "Body/LeftArm/Hand/Muzzle"
-					var muzzle=model.muzzle if model is MilitiaMotion else model.get_node_or_null(path)
+					var muzzle=model.muzzle if model is MilitiaMotion or model is SkeletonKit else model.get_node_or_null(path)
 					if muzzle:
 						e.from=muzzle.global_position
 					if e.target!=null:

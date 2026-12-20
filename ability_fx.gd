@@ -120,7 +120,7 @@ func status(model,key,color):
 	return node
 
 func vampire_status(model,a):
-	var hidden=a.get("mist",false)
+	var hidden=a.get("mist",false) and a.hp>0
 	var thirst=preload("res://faction_rules.gd").thirsty(a)
 	var cloud=model.get_node_or_null("BloodMist")
 	if cloud==null and not (hidden or thirst):return
@@ -152,8 +152,9 @@ func update_unit(model,a):
 		if model.get_meta("elf_hidden",false)!=hidden:
 			model.set_meta("elf_hidden",hidden)
 			for geometry in model.find_children("*","MeshInstance3D",true,false):
-				if geometry.material_override is StandardMaterial3D:
-					var mat=geometry.material_override.duplicate()
+				var source=geometry.get_active_material(0) if geometry.mesh and geometry.mesh.get_surface_count()>0 else null
+				if source is StandardMaterial3D:
+					var mat=source.duplicate()
 					mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA if hidden else BaseMaterial3D.TRANSPARENCY_DISABLED
 					mat.albedo_color.a=0.22 if hidden else 1.0
 					geometry.material_override=mat

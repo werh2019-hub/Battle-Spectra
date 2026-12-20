@@ -150,12 +150,12 @@ func run():
 	check(m.get_node("Thirst").visible and m.get_node("Body").visible,"thirst aura")
 	a.hp=0
 	app.draw_fight()
-	check(m.has_meta("fall"),"fall")
-	await create_timer(0.5).timeout
-	check(not m.visible,"fall finished")
+	check(m.fallen and not m.marker.visible,"fall")
+	m.advance_collapse(1.0)
+	check(m.visible and m.death_time==m.COLLAPSE_DURATION,"fallen remains")
 	g.revive_unit(a,a,20)
 	app.draw_fight()
-	check(m.visible and not m.has_meta("fall") and is_zero_approx(m.rotation.x),"revival")
+	check(m.visible and not m.fallen and is_zero_approx(m.rotation.x),"revival")
 	app.queue_free()
 	await root.get_node("AudioManager").shutdown()
 	print("VAMPIRES ",checks," checks, ",failures," failures")

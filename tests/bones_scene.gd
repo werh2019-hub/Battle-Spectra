@@ -15,7 +15,7 @@ func run():
 	assert(app.game.buy(4,"bones") and app.game.upgrade(4,"archer"))
 	app.start_battle()
 	var m=arena.models[0]
-	assert(m.clip=="Idle" and not arena.models[1].has_method("set_fallen"))
+	assert(m.clip=="Idle" and arena.models[1].get_meta("unit_id")=="archer" and arena.models[1].arrow.visible)
 	var skull=m.rig.find_bone("Skull")
 	var alive_y=m.rig.get_bone_global_pose(skull).origin.y
 	assert(alive_y>1.3)

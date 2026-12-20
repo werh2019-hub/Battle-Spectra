@@ -200,7 +200,7 @@ func unit_portrait(id):
 func portrait(id):
 	if portrait_cache.has(id):
 		return portrait_cache[id]
-	if Arena.Humans.KITS.has(id) or id in ["bones","elf_scout","vampire","high_vampire"] or int(game.db[id].faction)==FactionRules.CREATURES:
+	if Arena.Humans.KITS.has(id) or id in ["bones","elf_scout"] or id in Arena.SkeletonKit.UNITS or Arena.FactionMotion.supports(id) or int(game.db[id].faction)==FactionRules.CREATURES:
 		portrait_cache[id]=unit_portrait(id)
 		return portrait_cache[id]
 	var path="res://art3d/"+id+".png"
