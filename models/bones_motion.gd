@@ -1,7 +1,9 @@
 extends "res://unit_motion.gd"
 
-const MODEL = preload("res://models/BS_Skeleton.glb")
+const MODEL = preload("res://models/skeleton.scn")
 const FRAME = 1.0 / 30.0 # Blender actions begin at frame one
+const COLLAPSE_DURATION := 1.40
+const RISE_DURATION := 0.55
 const STRIDE = 0.74
 var player: AnimationPlayer
 var rig: Skeleton3D
@@ -9,6 +11,9 @@ var marker: MeshInstance3D
 var clip := ""
 var fallen := false
 var death_time := 0.0
+var rise_from := 0.0
+var rise_time := 0.0
+var fall_start: Array[Transform3D] = []
 var windup_rate := 1.0
 
 func mount():
@@ -28,32 +33,60 @@ func sample_clip(next: String, seconds: float):
 	player.seek(minf(seconds + FRAME,player.current_animation_length),true)
 	player.advance(0.0)
 
+# Blend from the actual strike or stride. Never snap upright on a fatal hit.
+func collapse_pose(seconds: float):
+	sample_clip("Collapse", seconds)
+	if seconds < 0.14:
+		var weight := smoothstep(0, 0.14, seconds)
+		for i in fall_start.size():
+			rig.set_bone_pose(i, fall_start[i].interpolate_with(rig.get_bone_pose(i), weight))
+
 func set_fallen(dead: bool):
 	if dead == fallen:return
 	fallen = dead
+	rise_from = 0.0 if dead else death_time
+	rise_time = 0.0
 	death_time = 0.0
 	marker.visible = not dead
-	scale = get_meta("base_scale",Vector3.ONE)
+	scale = get_meta("base_scale", Vector3.ONE)
 	attack_time = 10.0
 	moving_distance = 0.0
 	walking = 0.0
-	visible = true
-	sample_clip("Collapse" if dead else "Idle",0.0)
+	ability_kind = ""
+	if dead:
+		fall_start.clear()
+		for i in rig.get_bone_count():fall_start.append(rig.get_bone_pose(i))
+		collapse_pose(0.0)
+	elif rise_from == 0.0:
+		sample_clip("Idle", 0.0)
 
 func advance_collapse(dt: float):
-	if not fallen or not visible or dt<=0:return
-	death_time += dt
-	if death_time<1.46:
-		sample_clip("Collapse",death_time)
-	elif death_time>2.5:
-		visible=false
+	if not fallen or death_time >= COLLAPSE_DURATION or dt <= 0:return
+	death_time = minf(COLLAPSE_DURATION, death_time + dt)
+	collapse_pose(death_time)
+	if death_time >= 0.14:fall_start.clear()
+
+func play_ability(kind):
+	if kind in ["summon", "summon_undead"]:
+		super.play_ability(kind)
 
 func animate_motion(distance,dt,_flying=false,stunned=false,_dazed=false):
 	if dt<=0 or fallen or stunned:return
 	pose_time+=dt
 	ability_time+=dt
-	if ability_kind in ["summon","revive"]:
+	# Retrace only the part of the fall that actually played. Combat can
+	# interrupt the recovery immediately, with no change to attack timing.
+	if rise_from > 0:
+		rise_time += dt
+		var duration := RISE_DURATION * rise_from / COLLAPSE_DURATION
+		if rise_time < duration and attack_time >= 0.58:
+			collapse_pose(rise_from * (1.0 - smoothstep(0, duration, rise_time)))
+			return
+		rise_from = 0.0
+		fall_start.clear()
+	if ability_kind in ["summon", "summon_undead"]:
 		scale=get_meta("base_scale",Vector3.ONE)*lerpf(0.45,1.0,smoothstep(0,0.45,ability_time))
+		if ability_time >= 0.45:ability_kind = ""
 	moving_distance+=distance
 	walking=lerpf(walking,1.0 if distance>0.00001 else 0.0,1.0-exp(-14*dt))
 	if attack_time<0.58:

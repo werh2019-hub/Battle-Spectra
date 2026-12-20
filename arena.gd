@@ -422,7 +422,7 @@ func spark(at,magic):
 
 func collapse_in_progress():
 	for model in models:
-		if model is BonesMotion and model.fallen and model.death_time<1.46:return true
+		if model is BonesMotion and model.fallen and model.death_time<BonesMotion.COLLAPSE_DURATION:return true
 		if model is MilitiaMotion and model.fallen and model.death_time<MilitiaMotion.COLLAPSE_DURATION:return true
 	return false
 
