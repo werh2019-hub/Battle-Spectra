@@ -15,7 +15,7 @@ const SHIN := 0.315
 @onready var eyes: Node3D = $Body/Head/Eyes
 var stance := ""
 var cast_time := 10.0
-@onready var weapon: Node3D = $Body/LeftArm/Hand/WeaponArm if stance == "crossbow" else $Body/RightArm/Hand/WeaponArm
+@onready var weapon: Node3D = $Body/LeftArm/Hand/WeaponArm if stance in ["crossbow", "bow"] else $Body/RightArm/Hand/WeaponArm
 @onready var muzzle: Marker3D = weapon.get_node_or_null("Muzzle")
 @onready var bolt: MeshInstance3D = weapon.get_node_or_null("Bolt")
 @onready var soldier := has_node("Body/LeftArm/Hand/Shield")

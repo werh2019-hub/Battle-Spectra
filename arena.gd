@@ -3,6 +3,7 @@ const AbilityFX=preload("res://ability_fx.gd")
 const BonesMotion=preload("res://models/bones_motion.gd")
 const MilitiaMotion=preload("res://models/militia_motion.gd")
 const Humans=preload("res://models/human_units.gd")
+const ElfScout=preload("res://models/elf_scout.gd")
 const UnitMotion=preload("res://unit_motion.gd")
 const LowpolyWorld=preload("res://lowpoly_world.gd")
 const LowpolyUnits=preload("res://lowpoly_units.gd")
@@ -125,6 +126,10 @@ func figure(id,pos,side=0):
 	var model
 	if Humans.KITS.has(id):
 		model=Humans.create(id)
+	elif id=="elf_scout":
+		model=Humans.PEASANT.instantiate()
+		model.set_script(ElfScout)
+		model.equip()
 	else:
 		model=Node3D.new()
 		model.set_script(BonesMotion if id=="bones" else UnitMotion)
