@@ -51,7 +51,7 @@ func run():
 	app.set_process(false)
 	app.game=full
 	app.show_fight()
-	assert(app.world.camera.rotation_degrees.x < -28.9 and app.world.camera.rotation_degrees.x > -29.1)
+	assert(is_equal_approx(app.world.camera.rotation_degrees.x, -19.0))
 	for model in app.world.models:
 		var feet=app.world.camera.unproject_position(model.position)
 		var head=app.world.camera.unproject_position(model.position+Vector3.UP*model.get_meta("health_height",2.0))

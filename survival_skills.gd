@@ -102,7 +102,9 @@ static func cast(g,a,b,dist):
 			for i in mini(int(c.summon),int(c.limit)-spirit_count):
 				var at=(a.pos+Vector2(-1 if i%2==0 else 1,1)).clamp(g.FIELD_MIN,g.FIELD_MAX)
 				var spirit=g.spawn("wood",a.side,at,false,false)
-				if spirit!=null:g.ability_visual("summon",spirit)
+				if spirit!=null:
+					g.record_action(a,"summons")
+					g.ability_visual("summon",spirit)
 		"toad":pull(g,a,b,c.pull)
 		"flytrap","basilisk":
 			var stone=a.d.id=="basilisk"

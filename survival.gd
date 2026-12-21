@@ -117,11 +117,17 @@ func reinforce(g):
 	for a in g.actors:
 		if a.d.id==settings.id and a.hp>0:occupied+=1
 	var count=mini(int(group.count),int(settings.limit)-occupied)
+	g.bonus_sequence+=1
+	var deployed=0
 	for i in count:
 		var row=i/8
 		var columns=mini(8,count-row*8)
 		var pos=Vector2((i%8-(columns-1)*0.5)*1.2,-g.WAVE_FRONT-row*1.3)
-		g.spawn(settings.id,1,pos)
+		var troll=g.spawn(settings.id,1,pos)
+		if troll!=null:
+			troll.bonus_group=g.bonus_sequence
+			deployed+=1
+	if deployed>0:g.bonus_groups[g.bonus_sequence]=deployed
 
 func tick(g):
 	if bonus:reinforce(g)

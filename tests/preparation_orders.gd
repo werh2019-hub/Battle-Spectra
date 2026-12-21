@@ -106,6 +106,7 @@ func run():
 	put(app.game,0,"footman")
 	put(app.game,1,"crossbowman")
 	app.cell_clicked(0)
+	app.switch_prep(2)
 	var option=app.hud.get_node("OrderScope")
 	assert(option.selected==0 and option.size.y==44)
 	option.item_selected.emit(2)
@@ -120,4 +121,3 @@ func run():
 	benchmark()
 	print("PASS formation, undo, scoped orders, offensive AI and preparation UI")
 	quit()
-

@@ -157,7 +157,7 @@ func run():
   audio.play_stage("battle")
   await settled()
  app.options()
- for key in ["master","music","sfx"]:check(app.hud.get_node("Volume_"+key) is HSlider,"existing volume slider "+key)
+ for key in ["master","music","sfx"]:check(app.hud.find_child("Volume_"+key,true,false) is HSlider,"existing volume slider "+key)
  audio.set_volume("music",0)
  check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")),"mute music")
  audio.set_volume("master",0)

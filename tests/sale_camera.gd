@@ -56,7 +56,7 @@ func test_controls(app):
 	var wheel=InputEventMouseButton.new()
 	wheel.pressed=true
 	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
-	wheel.position=Vector2(990,230)
+	wheel.position=Vector2(990,480)
 	app._input(wheel)
 	assert(not world.manual_camera)
 	wheel.position=field

@@ -123,8 +123,7 @@ func run():
  arch.human_cool.lightning=0
  Human.cast(g,arch)
  check(targets.filter(func(v):return v.hp==v.d.hp-8).size()==3,"chain selects three distinct enemies")
- arch.human_cool.lightning=10
- arch.human_cool.water=0
+ check(g.pending_spells.size()==1 and arch.human_cool.water==15 and arch.mana==60,"both abilities ready, one projectile, shared mana")
  var health=[]
  for v in targets:health.append(v.hp)
  Human.cast(g,arch)
@@ -197,6 +196,3 @@ func run():
  app.queue_free()
  await root.get_node("AudioManager").shutdown()
  quit(int(failures>0))
-
-
-

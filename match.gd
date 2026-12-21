@@ -61,9 +61,20 @@ var drawn=false
 var bot_reward=0
 var kill_gold=0
 var combat_events=[]
+var retired_stats={}
+var result_snapshot={}
+var match_duration=0.0
+var match_totals={}
+var match_recorded=false
+var bonus_groups={}
+var cleared_groups=0
+var bonus_sequence=0
+const EXTRA_STATS=["kills","casts","spent","summons","revives"]
 var combat_totals=[{"attack":0.0,"ability":0.0,"heal":0.0},{"attack":0.0,"ability":0.0,"heal":0.0}]
 
 func _init(side = 2,match_mode=MODE_PVE,opponent_faction=-1,seed_value=0,difficulty=0):
+	for t in combat_totals:
+		for key in EXTRA_STATS:t[key]=0
 	for unit in rules.units:
 		db[unit.id] = unit
 	var survival_config=Survival.register_monsters(self)
@@ -291,10 +302,20 @@ func spawn(id, side, pos, priority = "nearest",bounty_eligible=true,movement_tac
 	a.root_source=-1
 	a.root_side=-1
 	a.combat_stats={"attack":0.0,"ability":0.0,"heal":0.0,"received":0.0}
+	for key in EXTRA_STATS:a.combat_stats[key]=0
 	ElfRules.initialize(a)
 	if id=="griffin":a.flight=99999.0
 	if slot>=0:
 		a.actor_id=slot
+		# The endless wave reuses dead actors. Keep one aggregate per side and kind.
+		var old=actors[slot]
+		var key=str(old.side)+":"+old.d.id
+		if not retired_stats.has(key):
+			retired_stats[key]={"id":old.d.id,"side":old.side,"count":0,"stats":{}}
+		var history=retired_stats[key]
+		history.count+=1
+		for field in old.combat_stats:
+			history.stats[field]=history.stats.get(field,0)+old.combat_stats[field]
 		actors[slot]=a
 		incoming_damage.erase(slot)
 	else:
@@ -310,6 +331,11 @@ func start():
 	actors.clear()
 	movement=MovementRules.new()
 	kill_gold=0
+	result_snapshot={}
+	retired_stats.clear()
+	bonus_groups.clear()
+	bonus_sequence=0
+	cleared_groups=0
 	combat_events.clear()
 	for totals in combat_totals:
 		for key in totals:totals[key]=0.0
@@ -477,10 +503,16 @@ func can_use_ability(a,id):
 	if a.hp<=0 or not abilities_ready() or ability_cooldown(a,id)>0.00001:return false
 	return a.get("mana",0.0)+0.00001>=float(a.d.get("manaCosts",{}).get(id,0))
 
+func record_action(a,key,amount=1,side=-1):
+	a.combat_stats[key]+=amount
+	combat_totals[team(a) if side<0 else side][key]+=amount
+
 # Call only after validating the target and any summon limits.
 func activate_ability(a,id):
 	if not can_use_ability(a,id):return false
+	record_action(a,"casts")
 	if a.has("mana"):
+		record_action(a,"spent",float(a.d.manaCosts.get(id,0)))
 		a.mana=maxf(0,a.mana-float(a.d.manaCosts.get(id,0)))
 	var duration=ability_duration(a.d,id)
 	if HUMAN_TIMERS.has(id):a.human_cool[HUMAN_TIMERS[id]]=duration
@@ -508,9 +540,12 @@ func advance_summoning(a):
 					spawned+=1
 					ability_visual("summon_undead",unit)
 			if spawned>0:
+				record_action(a,"summons",spawned)
 				mark(a,"Призвано: %d" % spawned)
 			else:
 				# Another summoner can fill the bonus pool during the windup.
+				record_action(a,"casts",-1)
+				record_action(a,"spent",-a.d.manaCosts[skill])
 				a.mana=minf(a.d.maxMana,a.mana+a.d.manaCosts[skill])
 				a.summon_cool=0.0
 		return true
@@ -559,11 +594,14 @@ func queue_attack(a,b,profile={},delay=0.0):
 	incoming_damage[b.actor_id]=incoming_damage.get(b.actor_id,0.0)+expected
 	pending_hits.append({"a":a,"b":b,"profile":profile.duplicate(),"launch":elapsed+0.18+delay,"due":elapsed+0.18+flight+delay,"kind":kind,"launched":false,"expected":expected})
 
+func current_armor(b):
+	return maxf(0,b.d.armor+b.get("aura_armor",0.0)-b.stacks-(rules.enemyAbilities.undead.armorReduction if b.weaken>0 else 0))*(0.5 if b.shout>0 else 1.0)
+
 func attack_damage(a,b,profile={}):
 	var multiplier=(rules.enemyAbilities.undead.damageMultiplier if a.weaken>0 else 1.0)*profile.get("multiplier",1.0)
 	if a.d.get("magic",false):
 		return a.d.damage*multiplier*a.get("aura_damage",1.0)*(HumanRules.shield_factor(b) if ("shield_ranged" in b.d.skills or "pavise" in b.d.skills) and a.d.range>3 else 1.0)
-	var armor=maxf(0,b.d.armor+b.get("aura_armor",0.0)-b.stacks-(rules.enemyAbilities.undead.armorReduction if b.weaken>0 else 0))*(0.5 if b.shout>0 else 1.0)
+	var armor=current_armor(b)
 	armor*=1.0-profile.get("armor_ignore",0.0)
 	if "armor_piercing" in a.d.skills:
 		armor=0.0
@@ -678,6 +716,15 @@ func deal_damage(a,b,damage,kind="attack",source_side=-1):
 	b.hp-=damage
 	var effective=minf(before,maxf(0,damage))
 	record_combat(a,b,effective,kind,source_side)
+	if before>0 and b.hp<=0:
+		var killer_side=team(a) if source_side<0 else source_side
+		if killer_side!=team(b):record_action(a,"kills",1,killer_side)
+		var group=b.get("bonus_group",-1)
+		if bonus_groups.has(group):
+			bonus_groups[group]-=1
+			if bonus_groups[group]==0:
+				bonus_groups.erase(group)
+				cleared_groups+=1
 	if before>0 and b.hp<=0 and not b.bounty_paid:
 		b.bounty_paid=true
 		b.first_death=elapsed
@@ -695,6 +742,7 @@ func heal_unit(a,b,amount):
 	record_combat(a,b,maxf(0,b.hp-before),"heal")
 
 func revive_unit(a,b,health):
+	record_action(a,"revives")
 	b.hp=health
 	record_combat(a,b,health,"heal")
 
@@ -747,7 +795,9 @@ func enemy_skills(a,b,dist):
 				a.summoned = true
 				for i in int(cfg.summons):
 					var pup=spawn("pup",team(a),a.pos+Vector2((i-1)*0.55,-0.5),false,false)
-					if pup!=null:ability_visual("summon",pup)
+					if pup!=null:
+						record_action(a,"summons")
+						ability_visual("summon",pup)
 			mark(a,"Рывок и призыв стаи")
 		"spider":
 			ability_visual("web_shot",a,b)
@@ -822,6 +872,7 @@ func enemy_skills(a,b,dist):
 
 func skills(a,b,dist):
 	if abilities_ready() and "rage" in a.d.skills and a.ability <= 0 and dist <= a.d.range:
+		record_action(a,"casts")
 		ability_visual("rage",a)
 		a.rage = 3.0
 		a.ability = 13.0
@@ -1047,7 +1098,10 @@ func step():
 			a.split = true
 			ability_visual("split",a)
 			for dx in [-0.3,0.3]:
-				ability_visual("summon",spawn("tiny",a.side,a.pos + Vector2(dx,0),false,false))
+				var tiny=spawn("tiny",a.side,a.pos + Vector2(dx,0),false,false)
+				if tiny!=null:
+					record_action(a,"summons")
+					ability_visual("summon",tiny)
 	var hp = [0.0,0.0]
 	for a in actors:
 		hp[a.side] += maxf(a.hp,0)

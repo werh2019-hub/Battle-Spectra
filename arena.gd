@@ -20,13 +20,23 @@ var swamp:Node3D
 const SurvivalArt=preload("res://survival_art.gd")
 var mats = {}
 var tiles = []
+var deployed_models={}
 var order_marker:MeshInstance3D
 var models = []
 var rng = RandomNumberGenerator.new()
 var effects = []
 var last_event = 0
 var scene_time = 0.0
-var playback_speed = 0.75
+var sun:DirectionalLight3D
+var quality_fx=1
+var playback_speed = 0.75:
+	set(value):
+		if playback_speed==value:return
+		playback_speed=value
+		ability_fx.speed=value
+		for model in models:
+			if is_instance_valid(model) and model.has_meta("fall"):
+				model.get_meta("fall").set_speed_scale(value)
 var ability_fx=AbilityFX.new()
 var follow_battle=false
 var showcase=[]
@@ -42,6 +52,7 @@ func _ready():
 	add_child(pieces)
 	var light = DirectionalLight3D.new()
 	add_child(light)
+	sun=light
 	light.rotation_degrees = Vector3(-54,-35,0)
 	light.light_energy = 0.84
 	light.shadow_opacity=0.62
@@ -67,7 +78,7 @@ func _ready():
 	add_child(landscape)
 	LowpolyWorld.build(landscape)
 
-const DEPLOY_CENTER = Vector3(2,0,3.8)
+const DEPLOY_CENTER = Vector3(0,0,4.7)
 const DEPLOY_SIZE = 8.8
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 1.5
@@ -118,15 +129,18 @@ func focus(center:Vector3, height:float, angle:float):
 	camera.rotation_degrees = Vector3(-angle,0,0)
 	camera.position = center + camera.basis.z*(42 if follow_battle else 26)
 
-func mesh(parent, shape, at, color):
-	var obj = MeshInstance3D.new()
-	obj.mesh = shape
+func material_for(color):
 	if not mats.has(color):
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color(color)
 		mat.roughness = 1.0
 		mats[color] = mat
-	obj.material_override = mats[color]
+	return mats[color]
+
+func mesh(parent, shape, at, color):
+	var obj = MeshInstance3D.new()
+	obj.mesh = shape
+	obj.material_override = material_for(color)
 	parent.add_child(obj)
 	obj.position = at
 	return obj
@@ -168,6 +182,7 @@ func clear():
 	for child in pieces.get_children():
 		child.queue_free()
 	tiles.clear()
+	deployed_models.clear()
 	models.clear()
 
 func figure(id,pos,side=0):
@@ -236,17 +251,20 @@ func menu_scene():
 		decor.box(Vector3(x,0,-0.1),Vector3(0.018,0.013,10),"49515c")
 	for z in range(-3,6):
 		decor.box(Vector3(0,0,z),Vector3(20,0.013,0.018),"49515c")
-	for i in 4:
-		var x=[0.65,1.95,3.25,4.55][i]
-		var z=[0.2,-0.2,0.3,-0.1][i]
-		decor.tube(Vector3(x,0,z),Vector3(x,0.16,z),0.66,0.62,"3b4855",20)
-		decor.ring(Vector3(x,0.17,z),0.63,"b49a65")
-		decor.tube(Vector3(x-0.44,0,z-1.0),Vector3(x-0.44,2.65,z-1.0),0.025,0.025,"86724d",12)
-		decor.drape(Vector3(x-0.42,2.54,z-0.98),Vector3(x+0.28,2.54,z-0.98),Vector3(x+0.28,1.21,z-0.98),Vector3(x-0.42,1.28,z-0.98),Vector3(0,0,0.12),["30577d","526442","5d436f","285b3c"][i])
-		var m=figure(["footman","orc","bones","elf_scout"][i],Vector2(x,z))
+	for i in 3:
+		var x=[0.28,2.07,3.86][i]
+		var z=[-0.2,0.85,-0.2][i]
+		var tint=["387ab4","369177","8461b3"][i]
+		decor.tube(Vector3(x,0,z),Vector3(x,0.16,z),0.86,0.82,"354158",20)
+		decor.ring(Vector3(x,0.17,z),0.81,tint)
+		decor.tube(Vector3(x-0.64,0,-1.55),Vector3(x-0.64,3.82,-1.55),0.022,0.022,"8797ae",12)
+		decor.drape(Vector3(x-0.62,3.77,-1.53),Vector3(x+0.6,3.77,-1.53),Vector3(x+0.6,1.45,-1.53),Vector3(x-0.62,1.65,-1.53),Vector3(0,0,0.22),tint)
+		var m=figure(["footman","elf_scout","bones"][i],Vector2(x,z))
 		m.position.y=0.20
-		m.rotation.y=[-0.18,0.08,-0.35,-0.25][i]
+		m.scale*=1.62 if i==1 else 1.42
+		m.rotation.y=[0.20,-0.2,-0.42][i]
 		showcase.append(m)
+
 	decor.finish(pieces)
 
 func unit_figure(data,pos,side=0):
@@ -257,20 +275,20 @@ func unit_figure(data,pos,side=0):
 	model.set_meta("unit_id",data.id)
 	return model
 
-func figure_bounds(model):
+func figure_bounds(model,space=Transform3D.IDENTITY):
 	var bounds=AABB()
 	var first=true
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
-		var box=mesh.global_transform*mesh.get_aabb()
+		var box=space*mesh.global_transform*mesh.get_aabb()
 		bounds=box if first else bounds.merge(box)
 		first=false
 	return bounds
 
 func duel_preview(left,right,db={}):
 	clear()
-	focus(Vector3(0,0.70,0),6.2,22)
+	focus(Vector3(0,0.25,0),7.45,22)
 	for side in 2:
-		var x=-1.42 if side==0 else 1.42
+		var x=-1.69 if side==0 else 1.69
 		var pedestal=LowpolyBuilder.new()
 		pedestal.tube(Vector3(x,0.03,0),Vector3(x,0.14,0),0.70,0.66,"586168",10)
 		pedestal.ring(Vector3(x,0.15,0),0.66,"84bab7" if side==0 else "c98573")
@@ -279,28 +297,43 @@ func duel_preview(left,right,db={}):
 		var data=db.get(id,{"id":id})
 		var m=unit_figure(data,Vector2(x,0),side)
 		m.position.y=0.18
-		m.scale*=0.50 if (left if side==0 else right)=="dragon" else (0.72 if (left if side==0 else right) in ["bear","ogre"] else 1.0)
-		if data.has("model"):
-			var bounds=figure_bounds(m)
-			m.scale*=minf(1.0,2.1/maxf(bounds.size.x,bounds.size.y))
-		m.set_meta("base_scale",m.scale)
 		m.rotation.y=0.40 if side==0 else -0.40
+		# Fit only the preview to the space above the orders, including tall weapons.
+		var frame=Transform3D(camera.basis,m.global_position).affine_inverse()
+		var bounds=figure_bounds(m,frame)
+		var half_width=maxf(absf(bounds.position.x),absf(bounds.end.x))
+		m.scale*=minf(1.0,minf(1.57/maxf(0.01,bounds.end.y),1.48/maxf(0.01,half_width)))
+		m.set_meta("base_scale",m.scale)
 		showcase.append(m)
 
 func deploy(game,selected,preserve_camera=false):
 	field_bounds = game.FIELD_MAX
-	clear()
+	# Preserve meshes when switching tabs or adjusting orders on a full board.
+	if tiles.is_empty():clear()
 	set_location(game)
 	if not preserve_camera:reset_camera(false)
-	for i in 40:
-		var p = game.cell_pos(i)
-		var tint = "d1ab53" if i==selected else ["527a69","628775"][(i + i/8)%2]
-		tiles.append(box(pieces,p.x,-0.03,p.y,1.19,0.12,1.19,tint))
-		if game.board[i]:
-			figure(game.board[i].id,p).rotation.y = -0.5
-
+	for i in game.board.size():
+		var p=game.cell_pos(i)
+		var tint="3f9792" if i==selected else ["527a69","628775"][(i+i/8)%2]
+		if i==tiles.size():tiles.append(box(pieces,p.x,-0.03,p.y,1.19,0.12,1.19,tint))
+		else:tiles[i].material_override=material_for(tint)
+		var id=game.board[i].id if game.board[i] else ""
+		var existing=deployed_models.get(i)
+		if existing!=null:
+			if existing.id==id:continue
+			existing.node.hide()
+			existing.node.queue_free()
+			deployed_models.erase(i)
+		if not id.is_empty():
+			var model=figure(id,p)
+			model.rotation.y=-0.5
+			deployed_models[i]={"id":id,"node":model}
 	if selected>=0 and game.board[selected]!=null:
 		show_order(game.cell_pos(selected),game.get_movement_tactic(game.board[selected]))
+	elif is_instance_valid(order_marker):
+		order_marker.hide()
+		order_marker.queue_free()
+		order_marker=null
 
 func show_order(position_on_board,tactic):
 	if is_instance_valid(order_marker):
@@ -389,7 +422,7 @@ func update_fight(game):
 		if a.d.has("lifesteal") and not m is MilitiaMotion:
 			if a.hp<=0:
 				if not m.has_meta("fall"):
-					var fall=m.create_tween()
+					var fall=m.create_tween().set_speed_scale(playback_speed)
 					m.set_meta("fall",fall)
 					fall.tween_property(m,"rotation:x",-PI*0.48,0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 					fall.tween_callback(m.hide)
@@ -406,7 +439,7 @@ func update_fight(game):
 		var hover = 1.7 if a.flight>0 else 0.0
 		var target_height = (MilitiaMotion.GROUND_HEIGHT if m is MilitiaMotion else 0.055)+hover
 		var frame_dt = minf(get_process_delta_time(),0.1)
-		var smooth = 1.0-exp(-14.0*frame_dt)
+		var smooth = 1.0-exp(-14.0*frame_dt*playback_speed)
 		var traveled=Vector2(m.position.x,m.position.z).distance_to(rendered)
 		m.position.x = rendered.x
 		m.position.z = rendered.y
@@ -469,10 +502,11 @@ func launch_effect(event):
 		node.look_at_from_position(node.position,node.position+(event.to-event.from),Vector3.UP,true)
 
 func spark(at,magic):
+	if quality_fx==0:return
 	var node = Node3D.new()
 	pieces.add_child(node)
 	node.position = at
-	for i in 5:
+	for i in (8 if quality_fx==2 else 5):
 		var m = flame(box(node,0,0,0,0.035,0.035,0.34,"c88bff" if magic else "ffe8b1"))
 		m.rotation = Vector3(i*0.9,i*1.1,i*0.65)
 	effects.append({"node":node,"from":at,"to":at,"kind":"spark","age":0.0,"duration":0.18,"impact":true})

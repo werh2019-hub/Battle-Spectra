@@ -103,6 +103,7 @@ static func cast(g,a):
   var summoned=g.spawn(id,g.team(a),(a.pos+a.pos.direction_to(b.pos)).clamp(g.FIELD_MIN,g.FIELD_MAX),false,false)
   if summoned!=null:
    g.activate_ability(a,"summon_ent")
+   g.record_action(a,"summons")
    summoned.summoned=true
    g.ability_visual("summon",summoned)
  if "forest_heal" in skills and g.can_use_ability(a,"forest_heal"):
