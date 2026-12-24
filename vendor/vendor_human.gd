@@ -1,4 +1,4 @@
-extends "res://vendor_skeleton.gd"
+extends "res://vendor/vendor_skeleton.gd"
 # Original Algumacoisaqq body and fitted LOD0 plate pieces on one animated rig.
 const HUMAN=preload("res://vendor/algumacoisaqq/Humans/Models/Human_Body.fbx")
 const PLATE=preload("res://vendor/algumacoisaqq/Humans/Models/Human_Cloth_Plate.fbx")

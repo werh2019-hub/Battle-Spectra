@@ -116,8 +116,9 @@ static func cast(g,a):
  if b==null:return
  if "elf_roots" in skills and g.can_use_ability(a,"elf_roots"):
   var duration=3.0 if a.d.id=="elf_druid" else 5.0
-  var targets=foes.slice(0,3 if a.d.id=="nature_lord" else 1).filter(
-   func(v):return v.flight<=0 and not "spirit" in v.d.skills and not g.FactionRules.immune_to_debuffs(v))
+  var targets=foes.filter(
+   func(v):return v.flight<=0 and not "spirit" in v.d.skills and not g.FactionRules.immune_to_debuffs(v)
+  ).slice(0,3 if a.d.id=="nature_lord" else 1)
   if not targets.is_empty() and g.activate_ability(a,"elf_roots"):
    for victim in targets:
     g.apply_debuff(victim,"root",duration)

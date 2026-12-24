@@ -2,7 +2,7 @@ extends Node3D
 # Visual adapter only. Author's mesh, weights, bind poses, UVs and textures remain intact.
 const SOURCE=preload("res://vendor/algumacoisaqq/Humans/Models/Human_Cloth_Undead.fbx")
 const IDLE_SOURCE=preload("res://vendor/algumacoisaqq/Humans/Animation/Clips/Human@Idle.fbx")
-const RigMotion=preload("res://skeleton_motion.gd")
+const RigMotion=preload("res://vendor/skeleton_motion.gd")
 static var bone_material:ShaderMaterial
 static var glow_material:StandardMaterial3D
 static var shared_idle:Animation
@@ -40,7 +40,7 @@ func build():
 	assert(source_mesh!=null)
 	if bone_material==null:
 		bone_material=ShaderMaterial.new()
-		bone_material.shader=preload("res://vendor_bone.gdshader")
+		bone_material.shader=preload("res://vendor/vendor_bone.gdshader")
 		bone_material.set_shader_parameter("pattern",load("res://vendor/algumacoisaqq/Humans/Textures/T_Cloth_Bone.png"))
 		bone_material.set_shader_parameter("bone_color",Color("#d8cfb4"))
 		glow_material=StandardMaterial3D.new()

@@ -38,6 +38,7 @@ const DEFAULTS={"health":true,"mana":true,"damage":true,"graphics":1,"effects":1
 var preferences=DEFAULTS.duplicate()
 var local_controls=true
 var paused=false
+var suspended=false
 var battle_rate=0.75
 var pause_button
 var speed_button
@@ -101,6 +102,13 @@ var ui_touches: Dictionary = {}
 
 var save_path = "user://profile.cfg"
 
+func profile_integer(key,fallback):
+	var value=settings.get_value("profile",key,fallback)
+	if value is int:return value
+	if value is String and value.is_valid_int():return value.to_int()
+	if value is float and is_finite(value):return int(value)
+	return fallback
+
 func _ready():
 	get_tree().auto_accept_quit=false
 	get_window().close_requested.connect(leave)
@@ -112,18 +120,21 @@ func _ready():
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://")) and OS.has_feature("editor"):
 		save_path = "res://.local-profile.cfg"
 	settings.load(save_path)
-	nickname = settings.get_value("profile","name",nickname)
-	crystals = settings.get_value("profile","crystals",0)
-	pace = clampi(int(settings.get_value("profile","pace",1)),1,2) if settings.get_value("profile","pace_revision",0)==3 else 1
+	var saved_name=settings.get_value("profile","name",nickname)
+	if saved_name is String and not saved_name.strip_edges().is_empty():
+		nickname=saved_name.strip_edges().left(18)
+	crystals=maxi(0,profile_integer("crystals",0))
+	pace=clampi(profile_integer("pace",1),1,2) if profile_integer("pace_revision",0)==3 else 1
 	preferences.speed=pace
 	for key in DEFAULTS:
 		var value=settings.get_value("interface",key,preferences[key])
+		if value is float and not is_finite(value):continue
 		if typeof(value)==typeof(DEFAULTS[key]):preferences[key]=value
 	preferences.speed=clampi(preferences.speed,0,3)
 	preferences.graphics=clampi(preferences.graphics,0,2)
 	preferences.effects=clampi(preferences.effects,0,2)
-	sensitivity=clampf(preferences.sensitivity,0.5,2.0)
-	bot_difficulty=clampi(int(settings.get_value("profile","bot_difficulty",0)),0,3)
+	preferences.sensitivity=clampf(preferences.sensitivity,0.5,2.0)
+	bot_difficulty=clampi(profile_integer("bot_difficulty",0),0,3)
 	Preferences.apply(self)
 	menu()
 
@@ -307,7 +318,7 @@ func speed_name(value):
 
 func sync_playback():
 	if page!="fight":return
-	var stopped=local_controls and (paused or is_instance_valid(overlay))
+	var stopped=local_controls and (suspended or paused or is_instance_valid(overlay))
 	world.playback_speed=0.0 if stopped else battle_rate
 	world.ability_fx.speed=world.playback_speed
 
@@ -671,8 +682,8 @@ func ability_text(id):
 		"wood":"Корни и исцеление\nКорни удерживают живую цель и наносят периодический урон. Лечит союзников рядом. Корни не действуют на нежить и духов.",
 		"undead":"Проклятие и воскрешение\nОслабляет живого противника. Поднимает одного павшего союзника; каждого можно воскресить один раз. Боссы не воскрешаются.",
 		"ogre":"Боевая ярость\nВременно повышает урон и устойчивость. Наносит усиленный удар и отбрасывает цель.",
-		"harpy":"Пикирование\nЛетает: бойцы ближнего боя не могут достать её. Пикирует на дальние ряды и наносит дополнительный урон.",
-		"dragon":"Огненное дыхание\nНаносит урон в конусе перед собой и взлетает на 5 с. В воздухе доступен только для дальних атак.",
+		"harpy":"Пикирование\nНаземные бойцы ближнего боя не могут достать гарпию в воздухе. Она пикирует на дальние ряды и наносит дополнительный урон.",
+		"dragon":"Огненное дыхание\nНаносит урон в конусе перед собой и взлетает на 5 с. В воздухе его достают стрелки, маги и летающие бойцы.",
 
 		"boar":"Таран\nПодготовка 0,3 с, затем разбег 8 м/с и удар при контакте. Оглушение на 1 с: цель не двигается и атакует втрое медленнее.",
 		"rage":"Боевая ярость\nПовышает урон на 1. Теряет 1 HP каждую секунду в течение 3 с. Перезарядка после окончания 10 с.",
@@ -1088,7 +1099,7 @@ func wave_enemy_abilities(d):
 		"ogre":
 			detail="Боевая ярость\nУдар на %s урона отбрасывает цель. На %s с даёт +%s урона и снижает входящий физический урон от атак на %d%%." % [cfg.damage,cfg.duration,cfg.bonusDamage,roundi(cfg.resistance*100)]
 		"harpy":
-			detail="Пикирование\nЛетает и недоступна ближнему бою. Пикирует на дальние ряды и наносит %s урона." % cfg.damage
+			detail="Пикирование\nЛетает и недоступна наземным бойцам ближнего боя. Пикирует на дальние ряды и наносит %s урона." % cfg.damage
 		"dragon":
 			detail="Огненное дыхание\nНаносит %s урона в конусе дальностью %s м и взлетает на %s с. В воздухе доступен дальним атакам." % [cfg.damage,cfg.range,cfg.duration]
 	if detail.is_empty():return ability_text(d.id)
@@ -1144,7 +1155,20 @@ func proceed():
 			start_battle()
 		else:setup()
 
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		# Release events can be lost when another app takes the touch or mouse.
+		if drag:end_drag(Vector2.ZERO,true)
+		field_touches.clear()
+		ui_touches.clear()
+		gesture_consumed=true
+		camera_mouse_drag=false
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_RESUMED:
+		suspended=what==NOTIFICATION_APPLICATION_PAUSED
+		sync_playback()
+
 func _process(dt):
+	if suspended and local_controls:return
 	if page in ["setup","fight"]:
 		world.smooth_camera(dt,page=="fight")
 		if page=="setup" and (projected_camera!=world.camera.transform or projected_size!=world.camera.size):
@@ -1298,6 +1322,7 @@ func hud_blocks_camera(position: Vector2, parent: Node) -> bool:
 	return false
 
 func _input(event):
+	if suspended and local_controls:return
 	if page=="setup":
 		if event is InputEventMouseButton and event.device!=InputEvent.DEVICE_ID_EMULATION and event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed and drag_begin(event.position,-1):

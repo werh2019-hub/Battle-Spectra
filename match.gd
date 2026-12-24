@@ -425,6 +425,9 @@ func set_movement_tactic(cell,tactic,manual=true):
 	slot.movementTactic=tactic
 	return true
 
+static func can_reach_height(a,b):
+	return b.flight<=0 or a.flight>0 or a.d.range>3
+
 func target(a,for_ability=false,max_range=INF):
 	var max_distance=max_range*max_range
 	var priority="nearest" if for_ability else get_target_priority(a)
@@ -433,7 +436,7 @@ func target(a,for_ability=false,max_range=INF):
 	var best_distance=INF
 	var best_committed=true
 	for b in actors:
-		if b.hp<=0 or b.get("invisible",0)>0 or team(b)==team(a) or (b.flight>0 and a.d.range<=3):
+		if b.hp<=0 or b.get("invisible",0)>0 or team(b)==team(a) or not can_reach_height(a,b):
 			continue
 		var distance=a.pos.distance_squared_to(b.pos)
 		if distance>max_distance:continue
@@ -680,7 +683,7 @@ func process_hits():
 	# All windups finishing on this tick release before any impact is resolved.
 	for hit in pending_hits.duplicate():
 		if elapsed+0.00001>=hit.due:
-			if hit.b.hp>0 and team(hit.a)!=team(hit.b) and not (hit.kind=="slash" and hit.b.flight>0):
+			if hit.b.hp>0 and team(hit.a)!=team(hit.b) and can_reach_height(hit.a,hit.b):
 				resolve_strike(hit.a,hit.b,hit.get("profile",{}))
 			remove_hit(hit)
 
@@ -717,6 +720,7 @@ func deal_damage(a,b,damage,kind="attack",source_side=-1):
 	var effective=minf(before,maxf(0,damage))
 	record_combat(a,b,effective,kind,source_side)
 	if before>0 and b.hp<=0:
+		b.charging=0
 		var killer_side=team(a) if source_side<0 else source_side
 		if killer_side!=team(b):record_action(a,"kills",1,killer_side)
 		var group=b.get("bonus_group",-1)
@@ -794,7 +798,8 @@ func enemy_skills(a,b,dist):
 			if not a.summoned:
 				a.summoned = true
 				for i in int(cfg.summons):
-					var pup=spawn("pup",team(a),a.pos+Vector2((i-1)*0.55,-0.5),false,false)
+					var pos=(a.pos+Vector2((i-1)*0.55,-0.5)).clamp(FIELD_MIN,FIELD_MAX)
+					var pup=spawn("pup",team(a),pos,false,false)
 					if pup!=null:
 						record_action(a,"summons")
 						ability_visual("summon",pup)
@@ -848,7 +853,7 @@ func enemy_skills(a,b,dist):
 			a.bonus = cfg.bonusDamage
 			ability_damage(a,b,cfg.damage)
 			if not "spirit" in b.d.skills and not FactionRules.immune_to_debuffs(b):
-				b.pos += a.pos.direction_to(b.pos)*cfg.push
+				b.pos=(b.pos+a.pos.direction_to(b.pos)*cfg.push).clamp(FIELD_MIN,FIELD_MAX)
 			mark(a,"Ярость и разрушительный удар")
 		"harpy":
 			var back = b
@@ -857,7 +862,7 @@ func enemy_skills(a,b,dist):
 					back = v
 					break
 			ability_visual("dive",a,back)
-			a.pos = back.pos + Vector2(0,-0.75)
+			a.pos=(back.pos+Vector2(0,-0.75)).clamp(FIELD_MIN,FIELD_MAX)
 			ability_damage(a,back,cfg.damage)
 			mark(a,"Пикирование")
 		"dragon":
@@ -991,6 +996,8 @@ func step():
 			var tick = minf(a.roots,STEP)
 			deal_damage(actors[a.root_source] if a.root_source>=0 else a,a,a.root_dps*tick,"ability",a.root_side)
 			a.roots = maxf(0,a.roots-STEP)
+		# A periodic effect can kill the actor between the initial check and movement.
+		if a.hp<=0:continue
 		a.move_state=""
 		var gust_displaced=a.gust_time>0
 		var pushed=a.push_velocity.length_squared()>0.0001
@@ -1005,7 +1012,7 @@ func step():
 		if a.charging>0:
 			advance_charge(a)
 			continue
-		if a.hp <= 0 or a.stun > 0:
+		if a.stun > 0:
 			continue
 		HumanRules.cast(self,a)
 		ElfRules.cast(self,a)
@@ -1044,7 +1051,7 @@ func step():
 		if tactic=="hold":
 			a.move_state="holding"
 			var in_reach=b
-			if b.hp<=0 or team(a)==team(b) or b.invisible>0 or (b.flight>0 and a.d.range<=3) or a.pos.distance_to(b.pos)>reach+0.00001:
+			if b.hp<=0 or team(a)==team(b) or b.invisible>0 or not can_reach_height(a,b) or a.pos.distance_to(b.pos)>reach+0.00001:
 				in_reach=target(a,false,reach+0.00001)
 			if in_reach!=null:
 				a.aim=in_reach.pos
@@ -1098,7 +1105,8 @@ func step():
 			a.split = true
 			ability_visual("split",a)
 			for dx in [-0.3,0.3]:
-				var tiny=spawn("tiny",a.side,a.pos + Vector2(dx,0),false,false)
+				var pos=(a.pos+Vector2(dx,0)).clamp(FIELD_MIN,FIELD_MAX)
+				var tiny=spawn("tiny",a.side,pos,false,false)
 				if tiny!=null:
 					record_action(a,"summons")
 					ability_visual("summon",tiny)

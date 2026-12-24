@@ -101,7 +101,9 @@ static func process_spells(game):
 		var victim=spell.target
 		if victim.hp>0 and game.team(victim)!=spell.side:game.ability_damage(spell.source,victim,12)
 		for enemy in game.actors:
-			if enemy.actor_id!=victim.actor_id and enemy.hp>0 and game.team(enemy)!=spell.side and enemy.pos.distance_to(spell.position)<=2.0:game.ability_damage(spell.source,enemy,4)
+			# Reinforcements can reuse a dead target's slot while the ball is in flight.
+			if not is_same(enemy,victim) and enemy.hp>0 and game.team(enemy)!=spell.side and enemy.pos.distance_to(spell.position)<=2.0:
+				game.ability_damage(spell.source,enemy,4)
 		game.ability_visual("water_splash",spell.source,null,2.0)
 		game.ability_events[-1].from=spell.position
 		game.pending_spells.erase(spell)

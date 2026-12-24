@@ -32,6 +32,7 @@ static func table(snapshot,grouped,sort_key):
 
 static func read(cfg,key,default_value):
 	var value=cfg.get_value("journal",key,default_value)
+	if value is float and not is_finite(value):return default_value
 	return value if typeof(value)==typeof(default_value) else default_value
 
 static func record(cfg,key,score):
@@ -82,12 +83,18 @@ static func settle(u):
 	if final or run:u.save()
 	return snap
 
+static func valid_stat(value):
+	return (value is int or (value is float and is_finite(value))) and value>=0
+
 static func history(cfg):
 	var entries=[]
-	for row in read(cfg,"history",[]).slice(0,20):
+	for row in read(cfg,"history",[]):
 		if not row is Dictionary or not row.has_all(["date","mode","faction","duration","wave","round","result","stats"]):continue
+		if not row.mode is String or not row.result is int or not row.faction is int:continue
 		if not MODES.has(row.mode) or row.result not in [0,1,2] or row.faction not in [0,1,2,3]:continue
 		if not row.stats is Dictionary or not row.date is String:continue
-		if not (row.duration is float or row.duration is int) or not row.wave is int or not row.round is int:continue
+		if not valid_stat(row.duration) or not row.wave is int or not row.round is int:continue
+		if not row.stats.values().all(valid_stat):continue
 		entries.append(row)
+		if entries.size()==20:break
 	return entries

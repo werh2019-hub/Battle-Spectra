@@ -52,12 +52,12 @@ func _ready():
  if manifest is Dictionary:
   for track in manifest.tracks:tracks[track.id]=track
   for stage in manifest.playlists:
-   playlists[stage]=manifest.playlists[stage].filter(func(id):return tracks.has(id) and ResourceLoader.exists(tracks[id].path))
+   playlists[stage]=manifest.playlists[stage].filter(func(id):return tracks.has(id) and track_available(tracks[id].path))
  else:
   # Keep the existing library playable while importing/downloading an expansion.
   for stage in ["menu","placement","battle"]:
    tracks[stage]={"id":stage,"path":"res://audio/music/"+stage+".ogg","gain_db":0.0}
-   playlists[stage]=[stage]
+   playlists[stage]=[stage] if track_available(tracks[stage].path) else []
  for i in 2:
   var player=AudioStreamPlayer.new()
   player.name="Music"+str(i+1)
@@ -66,12 +66,20 @@ func _ready():
   players.append(player)
   player.finished.connect(_on_finished.bind(i))
 
+static func track_available(path):
+ if not ResourceLoader.exists(path):return false
+ # Exported games have remapped streams only. In source checkouts .import can
+ # exist even if the original file is a text pointer or the import failed.
+ if not OS.has_feature("editor") or not FileAccess.file_exists(path):return true
+ var file=FileAccess.open(path,FileAccess.READ)
+ return file!=null and file.get_buffer(4).get_string_from_ascii()=="OggS"
+
 func load_settings():
  var config=ConfigFile.new()
  config.load(settings_path)
  for key in DEFAULT_VOLUMES:
   var stored=config.get_value("audio",key,DEFAULT_VOLUMES[key])
-  volumes[key]=clampf(float(stored),0,1) if stored is float or stored is int else DEFAULT_VOLUMES[key]
+  volumes[key]=clampf(float(stored),0,1) if (stored is float or stored is int) and is_finite(stored) else DEFAULT_VOLUMES[key]
   apply_volume(key)
 
 func set_volume(key:String,value:float):
@@ -140,6 +148,7 @@ func _bookmark_active():
 
 func play_stage(stage:String):
  if shutting_down:return
+ if stage in ["boss","final"] and playlists.get(stage,[]).is_empty():stage="battle"
  if not playlists.has(stage) or playlists[stage].is_empty():return
  requested_stage=stage
  if stage==current_stage:
@@ -212,8 +221,7 @@ func _release(index):
  slot_tracks[index]=""
  slot_stages[index]=""
 
-func shutdown():
- if shutting_down:return
+func _stop_playback():
  shutting_down=true
  # A queued stage must not start while the audio thread drains the old streams.
  if transition!=null and transition.is_valid():transition.kill()
@@ -231,12 +239,27 @@ func shutdown():
   if child is AudioStreamPlayer and not players.has(child):
    child.stop()
    child.stream=null
-   child.queue_free()
+   if child.is_inside_tree():child.queue_free()
+ return playbacks
+
+func shutdown():
+ if shutting_down:return
+ var playbacks=_stop_playback()
  # stop() is consumed asynchronously by the audio mixer.
  var deadline=Time.get_ticks_msec()+1000
  while playbacks.any(func(ref):return ref.get_ref()!=null) and Time.get_ticks_msec()<deadline:
   await get_tree().process_frame
  await get_tree().process_frame
+
+func _exit_tree():
+ if shutting_down:return
+ # Direct SceneTree.quit() bypasses the window close handler. There are no
+ # more process frames, so allow one mix cycle for the stop requests.
+ if _stop_playback().is_empty():return
+ var stopped=Time.get_ticks_usec()
+ while Time.get_ticks_usec()-stopped<120000:
+  if AudioServer.get_time_since_last_mix()*1000000.0<Time.get_ticks_usec()-stopped:break
+  OS.delay_msec(1)
 
 func _finish_transition():
  for i in 2:
